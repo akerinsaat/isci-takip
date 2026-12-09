@@ -39,21 +39,21 @@ const GOREVLER = [
 const EVRAK = [
   {k:"cv",ad:"CV / özgeçmiş"},
   {k:"nufus",ad:"Nüfus cüzdanı fotokopisi"},
-  {k:"vukuat",ad:"Vukuatlı nüfus kayıt örneği"},
-  {k:"diploma",ad:"Diploma"},
+  {k:"vukuat",ad:"Vukuatlı nüfus kayıt örneği",ops:true,not:"Medeni hâl ve aile bilgisi içerir; yalnız aile yardımı gibi belirli bir amaç varsa istenir (KVKK ölçülülük ilkesi)."},
+  {k:"diploma",ad:"Diploma",gorevli:true,not:"Şantiye şefi ve teknik ofis gibi öğrenim şartı olan görevlerde istenir."},
   {k:"ikamet",ad:"İkametgâh belgesi"},
-  {k:"saglik",ad:"Sağlık raporu",not:"İşyeri hekiminin işe giriş muayenesi ayrı adımdır."},
+  {k:"saglik",ad:"Sağlık raporu",ops:true,not:"İşe giriş muayenesini işyeri hekimi yapar (ayrı adım); işçiden ayrıca rapor istenmesi gerekmez."},
   {k:"adli",ad:"Adli sicil belgesi",ops:true,not:"Özel nitelikli kişisel veri (KVKK m.6). Yalnızca işin gerektirdiği hâlde ve açık rıza alınarak istenir."},
   {k:"foto",ad:"Vesikalık fotoğraf (2 adet)"},
-  {k:"kan",ad:"Kan grubu belgesi",not:"Ehliyette kan grubu yazıyorsa gerekmez."},
-  {k:"askerlik",ad:"Askerlik durum belgesi"},
+  {k:"kan",ad:"Kan grubu belgesi",ops:true,not:"Sağlık verisidir; ilk yardım amacıyla işçinin isteğine bağlı alınır ve yalnız İSG biriminde tutulur. Ehliyette yazıyorsa ayrıca gerekmez."},
+  {k:"askerlik",ad:"Askerlik durum belgesi",ops:true,not:"Askerlik nedeniyle işten ayrılma ihtimalini planlamak için; işçinin isteğine bağlı."},
   {k:"iban",ad:"Banka IBAN bilgisi"},
   {k:"ehliyet",ad:"Ehliyet fotokopisi",not:"Araç ve iş makinesi kullananlar için zorunlu."}
 ];
 function evrakList(w){
   const g=GOREVLER.find(x=>x.ad===(w.is||{}).gorev)||{};
   const arac=!!g.operator||/şoför|sürücü/i.test((w.is||{}).gorev||"");
-  return EVRAK.map(e=>e.k==="ehliyet"?Object.assign({},e,{ops:!arac}):e);
+  return EVRAK.map(e=>e.k==="ehliyet"?Object.assign({},e,{ops:!arac}):e.gorevli?Object.assign({},e,{ops:!g.gizlilik}):e);
 }
 function evrakDurum(w){
   const L=evrakList(w), E=w.evrak||{};
@@ -61,7 +61,7 @@ function evrakDurum(w){
   return {req:req.length,done:done.length,eksik:req.filter(e=>!(E[e.k]&&E[e.k].d))};
 }
 function evrakStep(){return S({g:1,stage:1,kod:"",baslik:"İşe başlama evrakları",kim:"ozluk",eylem:"evrak",
-  ne:"İşçiden istenen belgeler teslim alındıkça tek tek işaretlenir. Zorunlu belgelerin hepsi gelince adım kendiliğinden tamamlanır.",imza:""});}
+  ne:"Belgeleri almadan önce C1 Aydınlatma Metni verilir (KVKK m.10: aydınlatma veri elde edilirken yapılır). Belgeler teslim alındıkça tek tek işaretlenir; zorunlu belgelerin hepsi gelince adım kendiliğinden tamamlanır.",imza:""});}
 /* eski kayıtlara evrak adımını ekle */
 function ensureEvrak(d){(d.isciler||[]).forEach(w=>{const p=(w.surecler||[]).find(x=>x.tur==="giris");
   if(p&&!p.kapandi&&!p.adimlar.some(s=>s.eylem==="evrak")){p.adimlar.unshift(evrakStep());}});}
@@ -75,7 +75,7 @@ const ROLE_OWNER = {isci:"ozluk"};
    ====================================================================== */
 const KEY = "akerGrubuIsciTakip.v1";
 let DB = load();
-function blank(){return {rev:0,silinen:[],ayar:{asgari:"",klasor:"İşçi Belge Seti"},kullanicilar:[],santiyeler:{aker:[],akeroglu:[],akagac:[]},isciler:[],aktif:"aker"};}
+function blank(){return {rev:0,silinen:[],ayar:{asgari:"",kidemTavan:"",klasor:"İşçi Belge Seti"},kullanicilar:[],santiyeler:{aker:[],akeroglu:[],akagac:[]},isciler:[],aktif:"aker"};}
 function load(){if(SERVER)return blank();try{const d=JSON.parse(localStorage.getItem(KEY));if(d&&d.isciler)return migrate(Object.assign(blank(),d));}catch(e){}return blank();}
 /* yedek dosyasının yapısı: bozuk kayıtlar yüklenmeden önce yakalanır */
 function validateDB(d){
@@ -136,7 +136,17 @@ function parse(s){if(!s)return null;const [y,m,d]=s.split("-").map(Number);retur
 function tr(s){if(!s)return "—";const [y,m,d]=s.split("-");return d+"."+m+"."+y;}
 function addDays(s,n){if(!s)return "";const d=parse(s);d.setDate(d.getDate()+n);return iso(d);}
 function addMonths(s,n){if(!s)return "";const d=parse(s);const day=d.getDate();d.setMonth(d.getMonth()+n);if(d.getDate()<day)d.setDate(0);return iso(d);}
-function addWorkdays(s,n){if(!s)return "";const d=parse(s);let k=0;while(k<n){d.setDate(d.getDate()+1);const w=d.getDay();if(w!==0&&w!==6)k++;}return iso(d);}
+/* Resmî tatiller (2429 sayılı Kanun; dinî bayram günleri 2026–2028 için tatil takviminden kontrol edildi).
+   Arifeler yarım gündür ve ihtiyat için iş günü sayılır. 2028'den sonrası için liste güncellenmelidir. */
+const SABIT_TATIL=["01-01","04-23","05-01","05-19","07-15","08-30","10-29"];
+const DINI_TATIL=["2026-03-20","2026-03-21","2026-03-22","2026-05-27","2026-05-28","2026-05-29","2026-05-30",
+  "2027-03-09","2027-03-10","2027-03-11","2027-05-16","2027-05-17","2027-05-18","2027-05-19",
+  "2028-02-26","2028-02-27","2028-02-28","2028-05-05","2028-05-06","2028-05-07","2028-05-08"];
+const TATIL_SON_YIL=2028;
+function isHoliday(s){return SABIT_TATIL.includes(s.slice(5))||DINI_TATIL.includes(s);}
+/* o: {cmt:true} cumartesiyi iş günü sayar (İşK 26 gibi hak düşürücü sürelerde ihtiyatlı sayım) */
+function addWorkdays(s,n,o={}){if(!s)return "";const d=parse(s);let k=0;while(k<n){d.setDate(d.getDate()+1);const w=d.getDay(),x=iso(d);if(w!==0&&(o.cmt||w!==6)&&!isHoliday(x))k++;}return iso(d);}
+function ageAt(dob,at){if(!dob)return null;const a=parse(dob),b=parse(at||today());let y=b.getFullYear()-a.getFullYear();if(b.getMonth()<a.getMonth()||(b.getMonth()===a.getMonth()&&b.getDate()<a.getDate()))y--;return y;}
 function daysLeft(s){return Math.round((parse(s)-parse(today()))/864e5);}
 function trUpper(s){return (s||"").replace(/i/g,"İ").replace(/ı/g,"I").toUpperCase();}
 function fullName(w){const n=((w.kimlik.ad||"")+" "+trUpper(w.kimlik.soyad||"")).trim();return n||"Adı girilmemiş işçi";}
@@ -193,6 +203,11 @@ function iseGirisSureci(w){
   const sz=k.sozlesme, bas=w.is.baslama;
   const fs=fazlaSaat(w.is.ucretTuru==="aylik"?w.is.ucret:0);
   const st=[evrakStep()];
+  const yas=ageAt(w.kimlik.dogumTarihi,bas);
+  if(yas!==null&&yas<18)st.push(S({g:1,stage:1,kod:"",baslik:"Genç işçi değerlendirmesi",kim:"avukat",
+    ne:`İşçi işe başlarken <b>${yas} yaşında</b>. On beş yaşını doldurmamış çocuk çalıştırılamaz (İşK m.71); on sekiz yaşından küçükler için yasak işler yönetmelikle belirlenir ve inşaat işlerinin çoğu bu kapsamdadır. İşe alınmadan önce avukat görüşü alınır; gece çalıştırılmaz.`,imza:"",son:bas,sonNot:"işe başlamadan önce"}));
+  if(w.kimlik.uyruk==="yabanci")st.push(S({g:1,stage:1,kod:"",baslik:"Çalışma izni veya muafiyet belgesi",kim:"ozluk",
+    ne:"Yabancı uyruklu işçi, çalışma izni ya da çalışma izni muafiyeti olmadan çalıştırılamaz (Uluslararası İşgücü Kanunu). İznin numarası ve bitiş tarihi not olarak yazılır; bitişten önce yenileme takip edilir.",imza:"",son:bas,sonNot:"işe başlamadan önce"}));
   st.push(S({g:1,stage:1,kod:"",baslik:"Sözleşme türü kararı",kim:"mudur",
     ...(k.kararYok
       ?{ne:"Sözleşme türü kayıt sırasında kararlaştırılmadı; adımlar geçici olarak A1’e göre kuruldu. Proje sözleşmesi (A2) gerekiyorsa işçinin Bilgiler bölümünden sözleşme türünü değiştirin. Karar verilince bu adımı tamamlayın.",imza:""}
@@ -201,7 +216,7 @@ function iseGirisSureci(w){
     ne:(sz==="A1"
       ?"Sürekli kadro sözleşmesi. Türkiye içindeki bütün şantiyelere görevlendirme bu sözleşmeyle önceden kabul edilmiş olur; ayrıca onay alınmaz."
       :`Proje iş sözleşmesi. İşin adı ve projenin bitişi açıkça yazılır. Bu işçiyle ${k.projeSirasi}. proje; zincirleme proje sözleşmesi kurulmaz, üçüncü projede A1’e geçilir.`)
-      +(w.is.ucretTuru==="aylik"&&fs!==null?` <br>Ücrete dâhil fazla çalışma kutusu “Uygulanır” işaretlenebilir; yazılacak en fazla süre <b>ayda ${String(fs).replace(".",",")} saat</b> (el kitabı bölüm 11).`:"")
+      +(w.is.ucretTuru==="aylik"&&fs!==null&&fs>0?` <br>Ücrete dâhil fazla çalışma kutusu “Uygulanır” işaretlenebilir; yazılacak en fazla süre <b>ayda ${String(fs).replace(".",",")} saat</b> (el kitabı bölüm 11).`:"")
       +(w.is.ucretTuru==="aylik"&&DB.ayar.asgari&&Number(w.is.ucret)<=Number(DB.ayar.asgari)?" <br>Ücret asgari ücreti aşmadığından ücrete dâhil fazla çalışma kaydı kullanılmaz; kutu “Uygulanmaz” işaretlenir.":""),
     imza:"İşçi ve işveren; işçi el yazısıyla “Okudum, anladım, bir nüshasını aldım.” yazar. Bir nüsha işçiye verilir.",
     son:bas,sonNot:"işe başlamadan önce"}));
@@ -216,7 +231,7 @@ function iseGirisSureci(w){
     imza:"İşçi ve işveren."}));
   st.push(S({g:4,stage:1,kod:"A5",baslik:DOCS.A5,kim:"ozluk",
     ne:"Yıllık 270 saate kadar fazla çalışmaya yazılı onay. İşe girişte bir kez alınır.",imza:"İşçi."}));
-  st.push(S({g:5,stage:1,kod:"C1",baslik:DOCS.C1,kim:"ozluk",ne:"Kişisel verilerin işlenmesine ilişkin aydınlatma; işçi okuduğunu imzayla teyit eder.",imza:"İşçi (tebellüğ)."}));
+  st.push(S({g:1,stage:1,kod:"C1",baslik:DOCS.C1,kim:"ozluk",ne:"Kişisel verilerin işlenmesine ilişkin aydınlatma, belgeler istenmeden <b>önce</b> yapılır; işçi okuduğunu imzayla teyit eder.",imza:"İşçi (tebellüğ).",son:w.olusturma||bas,sonNot:"belgeler alınmadan önce"}));
   if(k.goruntu==="evet"){
     st.push(S({g:5,stage:1,kod:"C2",baslik:DOCS.C2,kim:"ozluk",opsiyonel:true,
       ne:"Fotoğraf ve görüntünün tanıtım gibi zorunlu olmayan amaçlarla kullanılacağı durumda açık rıza. Rıza vermemesi işe alımı etkilemez.",imza:"İşçi, özgür iradesiyle."}));
@@ -231,14 +246,16 @@ function iseGirisSureci(w){
   st.push(S({g:7,stage:1,kod:"A12",baslik:DOCS.A12,kim:"muhasebe",ne:"Yönerge tebliğ edilir; gider formu her görevlendirmede ayrıca doldurulur.",imza:"İşçi (tebellüğ)."}));
 
   st.push(S({g:8,stage:2,kod:"",baslik:"İşe giriş sağlık muayenesi",kim:"isg",
-    ne:"İşyeri hekimince işe giriş muayenesi yapılır ve rapor özlük dosyasına konur. Rapor B11 takip kaydına işlenir.",imza:""}));
+    ne:"İşyeri hekimince işe giriş muayenesi yapılır ve rapor özlük dosyasına konur. Rapor B11 takip kaydına işlenir. İşe uygunluk raporu olmadan çalıştırılmaz.",imza:"",son:bas,sonNot:"işe başlamadan önce"}));
   st.push(S({g:8,stage:2,kod:"B11",baslik:DOCS.B11,kim:"isg",ne:"Muayene tarihi ve bir sonraki periyodik muayene tarihi kaydedilir.",imza:""}));
   st.push(S({g:9,stage:2,kod:"B4",baslik:DOCS.B4,kim:"sef",
     ne:g.belge?`Görev (${esc(g.ad)}) mesleki belge gerektirir. Belgenin aslı görülür, sureti alınır, türü ve numarası kaydedilir. Belgesi olmayan işçi bu işte çalıştırılmaz.`
               :"Mesleki belge gerektirmeyen görev; yine de kayıt açılır ve “gerektirmez” işaretlenir.",imza:"Şantiye şefi."}));
   st.push(S({g:10,stage:2,kod:"",baslik:"SGK işe giriş bildirgesi",kim:"muhasebe",
-    ne:"İnşaat işyerlerinde bildirge <b>en geç çalışmaya başlatıldığı gün</b> verilmelidir (5510 sayılı Kanun m. 8/1-a). Bildirim şantiyenin SGK işyeri sicil numarasıyla yapılır; bildirge çıktısı dosyaya konur.",
-    imza:"",son:bas,sonNot:"en geç çalışmaya başlatıldığı gün"}));
+    ...(g.ad==="Teknik ofis personeli"
+      ?{ne:"Merkez ofiste çalışacak personel için bildirge <b>çalışmaya başlamadan önce</b> verilir; inşaat işyerlerine tanınan “en geç başladığı gün” istisnası yalnız inşaat işyerinde çalışanlar içindir (5510 sayılı Kanun m. 8/1-a). Teknik ofis şantiyede çalışıyorsa şantiye sicil numarasıyla, aynı gün verilebilir.",son:addDays(bas,-1),sonNot:"çalışmaya başlamadan önce"}
+      :{ne:"İnşaat işyerlerinde bildirge <b>en geç çalışmaya başlatıldığı gün</b> verilmelidir (5510 sayılı Kanun m. 8/1-a). Bildirim şantiyenin SGK işyeri sicil numarasıyla yapılır; bildirge çıktısı dosyaya konur.",son:bas,sonNot:"en geç çalışmaya başlatıldığı gün"}),
+    imza:""}));
   st.push(S({g:11,stage:2,kod:"B2",baslik:DOCS.B2,kim:"isg",
     ne:"İşe başlamadan önce, yüz yüze ve en az iki saat. Eğitim konuları ve süresi formda gösterilir.",imza:"İşçi ve eğitici.",son:bas,sonNot:"işe başlamadan önce"}));
   st.push(S({g:12,stage:2,kod:"B6",baslik:DOCS.B6,kim:"isg",ne:"Görevine ilişkin yazılı İSG talimatları tebliğ edilir.",imza:"İşçi (tebellüğ)."}));
@@ -250,7 +267,7 @@ function iseGirisSureci(w){
   st.push(S({g:14,stage:2,kod:"B1",baslik:DOCS.B1,kim:"sef",kapi:true,
     ne:"Yukarıdaki bütün adımlar tamamlanmadan işçi sahaya çıkarılmaz. Şantiye şefi formdaki kontrolleri tek tek işaretleyerek onay verir.",imza:"Şantiye şefi.",son:bas,sonNot:"ilk çalışma saatinden önce"}));
 
-  st.push(S({g:15,stage:3,kod:"B3",baslik:DOCS.B3,kim:"isg",ne:"Temel İSG eğitiminin tamamlanması takip edilir.",imza:"İşçi ve eğitici.",son:addMonths(bas,3),sonNot:"işe başlamadan itibaren 3 ay"}));
+  st.push(S({g:15,stage:3,kod:"B3",baslik:DOCS.B3,kim:"isg",ne:"Temel İSG eğitiminin tamamlanması takip edilir. Çok tehlikeli işyerlerinde temel eğitim en az 16 saattir ve her yıl yenilenir. Üç aylık süre şirket kuralıdır.",imza:"İşçi ve eğitici.",son:addMonths(bas,3),sonNot:"işe başlamadan itibaren 3 ay (şirket kuralı)"}));
   st.push(S({g:15,stage:3,kod:"F4",baslik:"İlk ay puantajı ve ücret pusulası",kim:"sef",
     ne:"İlk ayın puantajı ve ücret hesap pusulası işçiye imzalatılır; ücret banka hesabına yatırılır ve dekont dosyaya eklenir. Bundan sonra her ay tekrarlanır.",imza:"İşçi.",son:addMonths(bas,1),sonNot:"ilk ay sonu"}));
   return {id:uid(),tur:"giris",baslik:"İşe giriş",baslangic:w.olusturma,adimlar:st,ozet:[sz,w.is.gorev].filter(Boolean).join(" · ")};
@@ -319,7 +336,9 @@ const PROCS = {
       return {ozet:c.ulke||"",adimlar:st};
     }},
   kaza:{baslik:"İş kazası veya ramak kala",aciklama:"Olay günü açılır",
-    sorular:[{id:"tarih",t:"Olay tarihi",tip:"date"},{id:"tur",t:"Olayın türü",tip:"secim",s:[["kaza","İş kazası"],["ramak","Ramak kala"]]},{id:"ozet",t:"Kısa açıklama",tip:"text"}],
+    sorular:[{id:"tarih",t:"Olay tarihi",tip:"date"},{id:"tur",t:"Olayın türü",tip:"secim",s:[["kaza","İş kazası"],["ramak","Ramak kala"]]},
+      {id:"agir",t:"Kazanın ağırlığı",tip:"secim",s:[["hafif","Yaralanmalı"],["agir","Ağır yaralanma veya ölüm"]],kosul:c=>c.tur==="kaza"},
+      {id:"asil",t:"Şantiyede asıl işveren var mı?",tip:"secim",s:[["evet","Evet, biz alt işvereniz"],["hayir","Hayır"]],kosul:c=>c.tur==="kaza"},{id:"ozet",t:"Kısa açıklama",tip:"text"}],
     kur(w,c){
       const st=[], kaza=c.tur==="kaza";
       if(kaza){
@@ -328,7 +347,13 @@ const PROCS = {
       }
       st.push(S({g:2,stage:1,kod:"B13",baslik:DOCS.B13,kim:"sef",ne:"Olay günü, tanıkların adı ve beyanlarıyla tutulur; kök neden yazılır.",imza:"Şantiye şefi, İSG uzmanı, tanıklar.",son:c.tarih,sonNot:"olay günü"}));
       if(kaza){
-        st.push(S({g:3,stage:1,kod:"",baslik:"SGK iş kazası bildirimi",kim:"muhasebe",ne:"Kazadan sonraki <b>üç iş günü</b> içinde. Hesaplanan son gün yalnız hafta sonunu dışarıda bırakır; araya resmî tatil giriyorsa ayrıca kontrol edilir.",imza:"",son:addWorkdays(c.tarih,3),sonNot:"3 iş günü"}));
+        st.push(S({g:3,stage:1,kod:"",baslik:"SGK iş kazası bildirimi",kim:"muhasebe",ne:"Kazadan sonraki <b>üç iş günü</b> içinde (5510 sayılı Kanun m. 13). Son gün hafta sonu ve resmî tatiller dışarıda bırakılarak hesaplandı; arife iş günü sayıldı.",imza:"",son:addWorkdays(c.tarih,3),sonNot:"3 iş günü"}));
+        if(c.asil==="evet")st.push(S({g:3,stage:1,kod:"",baslik:"Asıl işverene bildirim",kim:"isg",ne:"Kaza asıl işverenin İSG birimine aynı gün yazılı bildirilir; tutanak ve fotoğrafların birer örneği verilir. Bildirim yazısı dosyaya konur.",imza:"",son:c.tarih,sonNot:"aynı gün"}));
+        st.push(S({g:3,stage:1,kod:"",baslik:"Risk değerlendirmesinin gözden geçirilmesi",kim:"isg",ne:"Kazanın nedeni risk değerlendirmesine işlenir; yeni önlemler yazılır ve çalışanlara duyurulur.",imza:""}));
+        if(c.agir==="agir"){
+          st.push(S({g:1,stage:1,kod:"",baslik:"Avukatın olay yerine çağrılması",kim:"mudur",ne:"Ağır yaralanmalı veya ölümlü kazada avukat aynı gün olay yerine çağrılır; kolluk ve savcılık ifadelerinden önce görüşülür. Hiçbir belge sonradan düzenlenmez veya değiştirilmez.",imza:"",son:c.tarih,sonNot:"aynı gün"}));
+          st.push(S({g:3,stage:1,kod:"",baslik:"Sigorta şirketine ihbar",kim:"muhasebe",ne:"İşveren mali sorumluluk sigortası varsa poliçedeki süre içinde ihbar edilir.",imza:""}));
+        }
         st.push(S({g:4,stage:2,kod:"B14",baslik:"İşe dönüş eğitimi",kim:"isg",ne:"İşçi işe dönmeden önce kaza sonrası ilave eğitim verilir.",imza:"İşçi ve eğitici."}));
       }
       return {ozet:`${kaza?"İş kazası":"Ramak kala"} · ${tr(c.tarih)}${c.ozet?" · "+c.ozet:""}`,adimlar:st};
@@ -336,44 +361,77 @@ const PROCS = {
   kacinma:{baslik:"Çalışmaktan kaçınma başvurusu",aciklama:"İşçi ciddi ve yakın tehlike bildiriyor",
     sorular:[{id:"tarih",t:"Başvuru tarihi",tip:"date"},{id:"ozet",t:"Bildirilen tehlike",tip:"text"}],
     kur(w,c){return {ozet:c.ozet||"",adimlar:[
-      S({g:1,stage:1,kod:"B12",baslik:DOCS.B12,kim:"sef",ne:"Kurul veya işveren <b>aynı gün</b> karar verir ve karar tutanağa yazılır.",imza:"Şantiye şefi ve işçi.",son:c.tarih,sonNot:"aynı gün"}),
-      S({g:2,stage:1,kod:"",baslik:"Tehlikenin giderilmesi",kim:"isg",ne:"Tehlike giderilene kadar işçi o işte çalıştırılmaz; giderildiği tarih kaydedilir.",imza:""})]};}},
+      S({g:1,stage:1,kod:"B12",baslik:DOCS.B12,kim:"sef",ne:"İSG kurulu <b>acilen</b> toplanır, kurul yoksa işveren <b>derhâl</b> karar verir; karar çalışana ve çalışan temsilcisine yazılı bildirilir (6331 sayılı Kanun m. 13). Kaçınılan sürede işçinin ücreti kesilmez.",imza:"Kurul veya işveren vekili; işçi tebellüğ.",son:c.tarih,sonNot:"derhâl"}),
+      S({g:2,stage:1,kod:"",baslik:"Tehlikenin giderilmesi",kim:"isg",ne:"Tehlike giderilene kadar işçi o işte çalıştırılmaz; giderildiği tarih kaydedilir. Gerekli önlem alınmazsa işçinin sözleşmeyi haklı nedenle feshetme hakkı doğabilir; avukata bilgi verilir.",imza:""})]};}},
   disiplin:{baslik:"Disiplin olayı",aciklama:"Kural ihlali, devamsızlık, kavga vb.",
     sorular:[{id:"tarih",t:"Olayın öğrenildiği tarih",tip:"date"},{id:"agir",t:"Olayın ağırlığı",tip:"secim",s:[["hafif","Hafif"],["agir","Ağır, fesih gündemde"]]},{id:"ceza",t:"Hafifse yaptırım",tip:"secim",s:[["F2","Yazılı uyarı (F2)"],["A6","Ücret kesme (A6)"]],kosul:c=>c.agir==="hafif"},{id:"ozet",t:"Kısa açıklama",tip:"text"}],
     kur(w,c){
       const st=[S({g:1,stage:1,kod:"E3",baslik:DOCS.E3,kim:"sef",ne:"Olay günü, tanıklarla tutulur.",imza:"Şantiye şefi ve tanıklar.",son:c.tarih,sonNot:"olay günü"})];
       if(c.agir==="agir"){
         st.push(S({g:2,stage:1,kod:"",baslik:"Avukat görüşü",kim:"avukat",ne:"Fesih ağırlığındaki olayda yaptırımdan önce avukata danışılır. <b>Bir olaya tek yaptırım</b>: uyarı veya kesinti verilen olaya dayanılarak sonradan fesih yapılamaz.",imza:""}));
-        st.push(S({g:3,stage:1,kod:"E1",baslik:DOCS.E1,kim:"sef",ne:"İşçiden yazılı savunma istenir; makul süre verilir.",imza:"İşçi (tebellüğ ve savunma)."}));
-        st.push(S({g:4,stage:1,kod:"E2",baslik:DOCS.E2,kim:"avukat",ne:"Haklı nedenle fesih, olayın öğrenildiği günden itibaren <b>altı iş günü</b> içinde yapılmalıdır (İşK m. 26). Hesaplanan son gün resmî tatilleri dışarıda bırakmaz; ayrıca kontrol edilir. Fesihten sonra “Ayrılış” süreci açılır.",imza:"İşveren; işçiye tebliğ.",son:addWorkdays(c.tarih,6),sonNot:"6 iş günü"}));
+        st.push(S({g:3,stage:1,kod:"E1",baslik:DOCS.E1,kim:"sef",ne:"İşçiden yazılı savunma istenir; savunma için en az iki iş günü verilir ve süre, fesih süresinin içinde kalacak şekilde ayarlanır.",imza:"İşçi (tebellüğ ve savunma).",son:addWorkdays(c.tarih,3,{cmt:true}),sonNot:"fesih süresi içinde kalsın"}));
+        st.push(S({g:4,stage:1,kod:"E2",baslik:DOCS.E2,kim:"avukat",ne:"Haklı nedenle fesih, olayın öğrenildiği günden itibaren <b>altı iş günü</b> ve her hâlde fiilin gerçekleşmesinden itibaren <b>bir yıl</b> içinde yapılmalıdır (İşK m. 26). Son gün ihtiyatla cumartesi iş günü sayılarak ve resmî tatiller düşülerek hesaplandı. Süre kaçarsa geçerli nedenle (bildirimli) fesih yolu avukatla değerlendirilir. Fesihten sonra “Ayrılış” süreci açılır.",imza:"İşveren; işçiye tebliğ.",son:addWorkdays(c.tarih,6,{cmt:true}),sonNot:"6 iş günü"}));
       } else {
-        st.push(S({g:2,stage:1,kod:c.ceza||"F2",baslik:DOCS[c.ceza||"F2"],kim:"sef",ne:c.ceza==="A6"?"Kesinti gerekçesiyle birlikte işçiye bildirilir. Kesilen tutar bakanlık hesabına yatırılır.":"Uyarı yazılı olarak tebliğ edilir.",imza:"İşveren; işçi tebellüğ."}));
-        if(c.ceza==="A6") st.push(S({g:3,stage:1,kod:"",baslik:"Kesintinin bakanlık hesabına yatırılması",kim:"muhasebe",ne:"Ücretten kesilen ceza tutarı ilgili hesaba yatırılır, dekont dosyaya konur.",imza:""}));
+        st.push(S({g:2,stage:1,kod:c.ceza||"F2",baslik:DOCS[c.ceza||"F2"],kim:"sef",ne:c.ceza==="A6"?"Ceza, iş sözleşmesinde veya yönetmelikte yazılı bir sebebe dayanmalı ve işçiye sebebiyle birlikte <b>derhâl</b> bildirilmelidir. Bir ayda <b>iki gündelikten</b> fazla kesilemez (İşK m. 38).":"Uyarı yazılı olarak tebliğ edilir.",imza:"İşveren; işçi tebellüğ.",son:c.tarih,sonNot:"derhâl"}));
+        if(c.ceza==="A6") st.push(S({g:3,stage:1,kod:"",baslik:"Kesintinin bakanlık hesabına yatırılması",kim:"muhasebe",ne:"Ücretten kesilen ceza tutarı, kesildiği tarihten itibaren bir ay içinde Bakanlığın ilgili hesabına yatırılır; dekont dosyaya konur (İşK m. 38).",imza:"",son:addMonths(c.tarih,1),sonNot:"kesintiden itibaren bir ay"}));
       }
       return {ozet:`${c.agir==="agir"?"Ağır":"Hafif"} · ${tr(c.tarih)}${c.ozet?" · "+c.ozet:""}`,adimlar:st};
     }},
   ayrilis:{baslik:"Ayrılış",aciklama:"Proje bitimi, istifa, ikale veya fesih",
-    sorular:[{id:"tur",t:"Ayrılış yolu",tip:"secim",s:[["proje","Proje bitti (E4)"],["istifa","İşçi istifa ediyor (E5)"],["ikale","Karşılıklı anlaşma (E6)"],["fesih","İşveren feshi (E2)"]]},{id:"tarih",t:"Son çalışma günü",tip:"date"}],
+    sorular:[{id:"tur",t:"Ayrılış yolu",tip:"secim",s:[["proje","Proje veya belirli süre bitti (E4)"],["istifa","İşçi istifa ediyor (E5)"],["ikale","Karşılıklı anlaşma, ikale (E6)"],["gecerli","İşveren bildirimli fesih, İşK 17–19 (E2)"],["hakli","İşveren haklı nedenle fesih, İşK 25/II (E2)"],["iscihakli","İşçi haklı nedenle feshediyor, İşK 24"],["emeklilik","Emeklilik, askerlik veya evlilik"],["olum","İşçinin ölümü"]]},{id:"tarih",t:"Son çalışma günü",tip:"date"}],
     kur(w,c){
-      const st=[], son=c.tarih;
-      if(c.tur==="proje") st.push(S({g:1,stage:1,kod:"E4",baslik:DOCS.E4,kim:"sef",ne:"Projenin bitişi işçiye mümkün olduğunca önceden yazılı bildirilir.",imza:"İşveren; işçi tebellüğ."}));
-      if(c.tur==="istifa") st.push(S({g:1,stage:1,kod:"E5",baslik:DOCS.E5,kim:"isci",ne:"İstifa işçinin kendi el yazısıyla ve imzasıyla alınır.",imza:"İşçi."}));
-      if(c.tur==="ikale") st.push(S({g:1,stage:1,kod:"E6",baslik:DOCS.E6,kim:"avukat",ne:"İşçiye makul bir yarar sağlanır. Teklif işçiden geliyorsa işçinin el yazısıyla talebi sözleşmeye eklenir.",imza:"İşveren ve işçi."}));
-      if(c.tur==="fesih"){
-        st.push(S({g:1,stage:1,kod:"E1",baslik:DOCS.E1,kim:"sef",ne:"Feshe dayanak olacak olay için yazılı savunma alınmış olmalıdır.",imza:"İşçi."}));
-        st.push(S({g:2,stage:1,kod:"E2",baslik:DOCS.E2,kim:"avukat",ne:"Fesih nedeni açık ve kesin yazılır; avukatla birlikte hazırlanır.",imza:"İşveren; işçiye tebliğ."}));
+      const st=[], son=c.tarih, tur=c.tur==="fesih"?"hakli":c.tur;
+      if(tur==="proje") st.push(S({g:1,stage:1,kod:"E4",baslik:DOCS.E4,kim:"sef",ne:"Projenin veya belirli sürenin bitişi işçiye mümkün olduğunca önceden yazılı bildirilir. Belirli süreli sözleşmenin süre bitimiyle sona ermesinde kıdem tazminatı yerleşik uygulamada ödenir (doğrulanmadı; avukat teyit eder); ihbar tazminatı ödenmez.",imza:"İşveren; işçi tebellüğ."}));
+      if(tur==="istifa") st.push(S({g:1,stage:1,kod:"E5",baslik:DOCS.E5,kim:"isci",ne:"İstifa işçinin kendi el yazısıyla ve imzasıyla alınır. İstifada kıdem tazminatı ödenmez; dilekçede haklı bir neden (ücret ödenmemesi, mobbing vb.) yazıyorsa bu bir haklı fesih iddiasıdır, adım avukata danışılmadan kapatılmaz.",imza:"İşçi."}));
+      if(tur==="ikale") st.push(S({g:1,stage:1,kod:"E6",baslik:DOCS.E6,kim:"avukat",ne:"İşçiye kıdem ve ihbar tutarlarının ötesinde makul bir yarar sağlanır. Ödenecek kıdem, ihbar ve ek ödeme tutarları sözleşmede <b>ayrı ayrı ve açıkça</b> yazılır. Teklif işçiden geliyorsa işçinin el yazısıyla talebi sözleşmeye eklenir.",imza:"İşveren ve işçi."}));
+      if(tur==="hakli"){
+        st.push(S({g:1,stage:1,kod:"E1",baslik:DOCS.E1,kim:"sef",ne:"Feshe dayanak olayın tutanağı (E3) ve işçinin yazılı savunması dosyada olmalıdır. Savunma İşK 25/II feshinde kanunen zorunlu değildir (İşK m. 19/2), ancak ispat için alınması önerilir.",imza:"İşçi."}));
+        st.push(S({g:2,stage:1,kod:"E2",baslik:DOCS.E2,kim:"avukat",ne:"Fesih yazılı yapılır, sebep açık ve kesin yazılır (İşK m. 19). Olayın öğrenilmesinden itibaren <b>altı iş günü</b>, her hâlde fiilden itibaren bir yıl içinde (İşK m. 26). Haklı fesihte kıdem ve ihbar tazminatı ödenmez.",imza:"İşveren; işçiye tebliğ."}));
       }
-      st.push(S({g:5,stage:2,kod:"",baslik:"Alacakların bankadan ödenmesi",kim:"muhasebe",ne:"Ücret, izin ücreti ve varsa tazminatlar kalem kalem hesaplanır ve banka aracılığıyla ödenir.",imza:"",son:son,sonNot:"ayrılış günü"}));
-      st.push(S({g:5,stage:2,kod:"",baslik:"SGK işten ayrılış bildirgesi",kim:"muhasebe",ne:"Hizmet sözleşmesinin sona erdiği tarihten itibaren <b>en geç on gün</b> içinde (5510 sayılı Kanun m. 9).",imza:"",son:addDays(son,10),sonNot:"10 gün"}));
+      if(tur==="gecerli"){
+        st.push(S({g:1,stage:1,kod:"E1",baslik:DOCS.E1,kim:"sef",ne:"İşçinin davranışı veya verimiyle ilgili nedenle fesihte <b>savunma alınması zorunludur</b>; savunma alınmadan fesih yapılamaz (İşK m. 19/2).",imza:"İşçi."}));
+        st.push(S({g:2,stage:1,kod:"",baslik:"Avukat kontrolü",kim:"avukat",ne:"Otuz veya daha fazla işçi çalıştırılan işyerinde en az altı aylık kıdemi olan işçinin belirsiz süreli sözleşmesi ancak geçerli bir sebeple feshedilebilir (İşK m. 18). İşçi tebliğden itibaren bir ay içinde işe iade için arabulucuya başvurabilir; geçerli sebebi ispat yükü işverendedir (İşK m. 20).",imza:""}));
+        st.push(S({g:3,stage:1,kod:"E2",baslik:DOCS.E2,kim:"avukat",ne:"Fesih bildirimi yazılı yapılır ve sebep açık ve kesin yazılır (İşK m. 19). İhbar süresi (İşK m. 17) kullandırılır ya da ihbar ücreti peşin ödenir; tutar aşağıdaki hesapta.",imza:"İşveren; işçiye tebliğ."}));
+      }
+      if(tur==="iscihakli") st.push(S({g:1,stage:1,kod:"",baslik:"Fesih bildiriminin incelenmesi",kim:"avukat",ne:"İşçinin İşK m. 24’e dayanan fesih bildirimi teslim alınır, tarih ve dayandığı sebep kaydedilir. Bu fesihte kıdem tazminatı doğar (1475 s. K. m. 14); ileri sürülen sebep avukatla değerlendirilir.",imza:"İşçi."}));
+      if(tur==="emeklilik") st.push(S({g:1,stage:1,kod:"",baslik:"Belgenin alınması",kim:"ozluk",ne:"Emeklilikte SGK’dan alınan yazı (aylık bağlanması için başvuru), askerlikte sevk belgesi, evlilikte evlilik tarihini gösteren belge alınır. Kadın işçinin evlilik nedeniyle ayrılması evlenme tarihinden itibaren <b>bir yıl</b> içinde olmalıdır (1475 s. K. m. 14).",imza:"İşçi."}));
+      if(tur==="olum") st.push(S({g:1,stage:1,kod:"",baslik:"Mirasçıların belirlenmesi",kim:"avukat",ne:"Kıdem tazminatı kanuni mirasçılara ödenir (1475 s. K. m. 14). Mirasçılık belgesi alınmadan ödeme yapılmaz. İş kazası sonucuysa Kaza süreci de açık olmalıdır.",imza:""}));
+      st.push(S({g:4,stage:2,kod:"",baslik:"Kıdem, ihbar ve izin hesabı",kim:"muhasebe",eylem:"hesap",ne:"Hesap işçinin ilk işe giriş tarihinden (grup içi devirle geçmişse önceki şirketteki başlangıçtan) son çalışma gününe kadar yapılır. Tutarlar brüttür ve yol, yemek gibi düzenli yan ödemeler eklenmeden hesaplanmıştır; muhasebe giydirilmiş ücretle kesinleştirir, avukat kontrol eder.",imza:""}));
+      st.push(S({g:5,stage:2,kod:"",baslik:"Alacakların bankadan ödenmesi",kim:"muhasebe",ne:"Ücret, kullanılmayan izin ücreti ve varsa tazminatlar kalem kalem hesaplanır ve banka aracılığıyla, açıklamasında kalem adı yazılarak ödenir.",imza:"",son:son,sonNot:"ayrılış günü"}));
+      st.push(S({g:5,stage:2,kod:"",baslik:"SGK işten ayrılış bildirgesi",kim:"muhasebe",enGec:son,ne:"Hizmet sözleşmesinin sona erdiği tarihten itibaren <b>en geç on gün</b> içinde (5510 sayılı Kanun m. 9). İşten çıkış nedeni kodunu muhasebe ayrılış yoluna göre seçer, avukat kontrol eder; yanlış kod işçinin işsizlik ödeneğini ve davadaki ispatı etkiler.",imza:"",son:addDays(son,10),sonNot:"10 gün"}));
       st.push(S({g:6,stage:2,kod:"E9",baslik:DOCS.E9,kim:"sef",ne:"Bütün zimmetli KKD ve ekipman iade alınır.",imza:"İşçi ve şef."}));
-      st.push(S({g:6,stage:2,kod:"E8",baslik:DOCS.E8,kim:"ozluk",ne:"Çalışma belgesi verilir.",imza:"İşveren."}));
-      st.push(S({g:7,stage:2,kod:"",baslik:"Özlük dosyasının kapanması",kim:"ozluk",ne:"Dosya eksiksiz kapatılır ve C3’teki süre boyunca saklanır.",imza:""}));
-      st.push(S({g:8,stage:3,kod:"E7",baslik:DOCS.E7,kim:"avukat",opsiyonel:true,enGec:addMonths(son,1),
-        ne:`Gerekiyorsa. İbraname sözleşmenin sona ermesinden <b>en az bir ay sonra</b> (en erken ${tr(addMonths(son,1))}) yapılır; alacakların türü ve miktarı açıkça yazılır, ödeme noksansız ve bankadan yapılmış olmalıdır (TBK m. 420). Bu unsurları taşımayan ibraname kesin olarak hükümsüzdür.`,imza:"İşçi."}));
-      const ad={proje:"Proje bitimi",istifa:"İstifa",ikale:"İkale",fesih:"İşveren feshi"}[c.tur];
+      st.push(S({g:6,stage:2,kod:"E8",baslik:DOCS.E8,kim:"ozluk",enGec:son,ne:"İşten ayrılan işçiye işin çeşidi ve süresini gösteren bir belge verilir (İşK m. 28).",imza:"İşveren."}));
+      st.push(S({g:7,stage:2,kod:"",baslik:"Özlük dosyasının kapanması",kim:"ozluk",enGec:son,ne:"Dosya eksiksiz kapatılır ve C3’teki süre boyunca saklanır.",imza:""}));
+      const ib=addDays(addMonths(son,1),1);
+      st.push(S({g:8,stage:3,kod:"E7",baslik:DOCS.E7,kim:"avukat",opsiyonel:true,enGec:ib,
+        ne:`Gerekiyorsa. İbraname sözleşmenin sona erme tarihinden itibaren <b>bir ay geçtikten sonra</b> (en erken ${tr(ib)}) yapılır; alacakların türü ve miktarı açıkça yazılır, ödeme noksansız ve bankadan yapılmış olmalıdır (TBK m. 420). Bu unsurları taşımayan ibraname kesin olarak hükümsüzdür.`,imza:"İşçi."}));
+      const ad={proje:"Proje bitimi",istifa:"İstifa",ikale:"İkale",gecerli:"Bildirimli fesih",hakli:"Haklı fesih",iscihakli:"İşçinin haklı feshi",emeklilik:"Emeklilik/askerlik/evlilik",olum:"Ölüm"}[tur];
       return {ozet:`${ad} · ${tr(son)}`,adimlar:st};
     }}
 };
+/* grup içi devirle gelen işçinin ilk başlangıç günü */
+function ilkBaslama(w){let x=w,b=w.is.baslama,n=0;while(x&&x.oncekiKayit&&n++<20){x=DB.isciler.find(y=>y.id===x.oncekiKayit);if(x&&x.is.baslama&&(!b||x.is.baslama<b))b=x.is.baslama;}return b;}
+function izinHakki(yil,yas){let g=yil<1?0:yil<=5?14:yil<15?20:26;if(yil>=1&&yas!==null&&(yas<=18||yas>=50))g=Math.max(g,20);return g;}
+function ihbarHafta(gun){return gun<182?2:gun<548?4:gun<1095?6:8;}
+function hesapHtml(w,p){
+  const tur=p.cevaplar.tur==="fesih"?"hakli":p.cevaplar.tur, son=p.cevaplar.tarih, bas=ilkBaslama(w);
+  if(!bas||!son)return `<div class="missing">${ic("alert",16)}<div>İlk çalışma günü veya son çalışma günü girilmediği için hesap yapılamıyor.</div></div>`;
+  const u=Number(parseTL(w.is.ucret))||0, ay=w.is.ucretTuru==="gunluk"?u*30:u;
+  const gun=Math.round((parse(son)-parse(bas))/864e5)+1, yil=gun/365;
+  const tv=Number(parseTL(DB.ayar.kidemTavan))||0, esas=tv&&ay>tv?tv:ay, gunluk=ay/30;
+  const kidemVar=["proje","gecerli","iscihakli","emeklilik","olum","ikale"].includes(tur);
+  const kidem=kidemVar&&yil>=1?esas*yil:0, hf=ihbarHafta(gun), ihbar=(tur==="gecerli"||tur==="ikale")?gunluk*hf*7:0;
+  const yas=ageAt(w.kimlik.dogumTarihi,son), ih=izinHakki(Math.floor(yil),yas);
+  const sure=(()=>{const a=parse(bas),z=parse(addDays(son,1));let m=(z.getFullYear()-a.getFullYear())*12+z.getMonth()-a.getMonth();if(z.getDate()<a.getDate())m--;const ara=parse(addMonths(bas,m));const g=Math.round((z-ara)/864e5);return `${Math.floor(m/12)} yıl ${m%12} ay ${g} gün`;})();
+  const R=(a,b,c)=>`<tr><td>${a}</td><td class="num">${b}</td><td>${c||""}</td></tr>`;
+  return `<div class="hesap"><table class="tbl"><tbody>
+    ${R("Hizmet süresi",sure,`${tr(bas)} – ${tr(son)}${bas!==w.is.baslama?" · devirden önceki şirket dâhil":""}`)}
+    ${R("Aylık brüt ücret",ay?money(ay)+" TL":"<span class='late'>girilmedi</span>",w.is.ucretTuru==="gunluk"?"günlük ücret × 30":"")}
+    ${R("Kıdem tazminatı",kidemVar?(yil>=1?money(kidem)+" TL":"Doğmaz"):"Ödenmez",kidemVar?(yil>=1?`Her tam yıl için 30 günlük ücret, artan süre oranında (1475 s. K. m. 14)${tv&&ay>tv?" · tavan uygulandı":""}${!tv?" · <span class='late'>Ayarlarda kıdem tavanı girilmemiş, tavan kontrolü yapılmadı</span>":""}${tur==="ikale"?" · ikalede anlaşmaya esas tutar":""}`:"Bir yılı doldurmayan işçiye kıdem tazminatı ödenmez (yerleşik uygulama, doğrulanmadı)"):"Bu ayrılış yolunda kıdem tazminatı doğmaz")}
+    ${R("İhbar",ihbar?money(ihbar)+" TL":"Ödenmez",tur==="gecerli"?`${hf} hafta (İşK m. 17). Süre kullandırılırsa ödenmez; peşin ödenirse bu tutar`:tur==="ikale"?`${hf} hafta karşılığı; ikalede anlaşmaya esas tutar`:tur==="istifa"?`İşçi de ${hf} haftalık bildirim süresine uymalıdır (İşK m. 17)`:"Bu ayrılış yolunda işverence ihbar ücreti ödenmez")}
+    ${R("Yıllık izin hakkı",ih?ih+" gün / yıl":"Henüz doğmadı",`İşK m. 53${yas!==null&&(yas<=18||yas>=50)?" · 18 yaş ve altı veya 50 yaş ve üstü: en az 20 gün":""}. Kullanılmayan her izin günü için ${money(gunluk)} TL brüt ödenir; kullanılan izinler izin kayıtlarından düşülür.`)}
+  </tbody></table></div>`;
+}
 function santiyeAdi(co,id){const s=(DB.santiyeler[co]||[]).find(x=>x.id===id);return s?s.ad:(id||"Şantiye seçilmedi");}
 
 /* ======================================================================

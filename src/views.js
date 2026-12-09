@@ -188,7 +188,7 @@ function evrakCard(w,p,s){
     <h2><span class="c">Evrak</span>İşe başlama evrakları</h2>
     <div class="sub">${esc(fullName(w))} · ${D.done} / ${D.req} zorunlu belge tamam${D.eksik.length?` · ${D.eksik.length>3?D.eksik.length+" belge eksik":"eksik: "+D.eksik.map(e=>esc(e.ad)).join(", ")}`:""}</div>
     <div class="evlist">${rows}</div>
-    ${p.kapandi||closedStatus(s)?"":`<div class="more">${D.eksik.length?`<button class="lnk mute" data-act="done" data-k="${k}">Eksik evrakla kapat</button>`:""}</div>`}
+    ${p.kapandi||closedStatus(s)?"":`<div class="more">${D.eksik.length?`<button class="lnk mute" data-act="evrakeksik" data-k="${k}">Eksik evrakla kapat</button>`:`<button class="btn p" data-act="done" data-k="${k}">${ic("check",17)} Zorunlu evrak tamam, adımı kapat</button>`}</div>`}
   </div>`;
 }
 function focusCard(w,p,s){
@@ -203,6 +203,7 @@ function focusCard(w,p,s){
     <h2>${s.kod?`<span class="c">${s.kod}</span>`:""}${esc(s.baslik)}</h2>
     <div class="sub">${esc(p.baslik)}${p.ozet?" · "+esc(p.ozet):""}${s.kapi?" · işbaşı onayı":""}${s.opsiyonel?" · gerekiyorsa":""}</div>
     <p class="todo">${s.ne}</p>
+    ${s.eylem==="hesap"?hesapHtml(w,p):""}
     ${facts.length?`<div class="facts">${facts.map(([a,b])=>`<div><small>${a}</small>${b}</div>`).join("")}</div>`:""}
     ${prev.length&&!p.kapandi?`<div class="missing">${ic("alert",16)}<div><b>Önce şu adımlar tamamlanmalı:</b> ${prev.map(o=>`<b>${esc(tileCode(o))}</b> ${esc(o.baslik)}`).join(", ")}.<br>${s.kapi?"Bunlar bitmeden işçinin sahaya çıkması önerilmez. ":""}Yine de işaretleyebilirsiniz; eksik adımlar işçinin dosyasında uyarı olarak kalır.</div></div>`:""}
     ${p.kapandi?"":tooEarly?`<div class="early">${ic("lock",16)} Bu adım en erken <b>${tr(s.enGec)}</b> tarihinde yapılabilir.</div>`:`
@@ -445,7 +446,7 @@ function viewDue(){
   <div class="box">${rows.length?`<table class="t"><thead><tr><th style="width:120px">Son gün</th><th style="width:140px"></th><th>İşçi</th><th style="width:60px">Belge</th><th>Adım</th><th>Sorumlu</th><th>Durum</th></tr></thead><tbody>
   ${rows.map(({w,p,s})=>{const late=daysLeft(s.son)<0;return `<tr class="click" tabindex="0" data-act="open" data-id="${w.id}" data-s="${s.id}"><td class="num ${late?"due late":""}">${tr(s.son)}</td><td class="${late||daysLeft(s.son)===0?"due late":"who"}">${rel(s.son)}</td><td>${esc(fullName(w))}</td><td class="code">${s.kod||"—"}</td><td>${esc(s.baslik)}<div class="who">${esc(s.sonNot||"")}</div></td><td class="who">${ROLES[stepOwner(s)]}</td><td>${statusCell(p,s)}</td></tr>`;}).join("")}
   </tbody></table>`:`<div class="empty"><h3>Bekleyen süre yok</h3><p>Son günü olan bütün adımlar tamamlanmış.</p></div>`}</div>
-  <p class="who" style="margin-top:12px;color:var(--mute);font-size:13px">İş günüyle hesaplanan sürelerde yalnız hafta sonu dışarıda bırakılır; araya resmî tatil giriyorsa son günü ayrıca kontrol edin.</p>`;
+  <p class="who" style="margin-top:12px;color:var(--mute);font-size:13px">İş günüyle hesaplanan sürelerde hafta sonu ve ${TATIL_SON_YIL} sonuna kadarki resmî tatiller (arife günleri hariç) dışarıda bırakılır. Disiplin ve fesih sürelerinde cumartesi ihtiyatla iş günü sayılır. ${new Date().getFullYear()>=TATIL_SON_YIL?"<b>Tatil listesinin güncellenmesi gerekiyor.</b>":""}</p>`;
 }
 
 /* ---------------- Şantiyeler ---------------- */
@@ -503,6 +504,7 @@ function viewSettings(){
     <div class="box"><div class="boxhead"><h2>Hesap ve belge</h2></div><div style="padding:18px">
       <div class="grid2">
         <label class="fld"><span>Brüt asgari ücret, aylık TL <em>· güncel tutar</em></span><input class="inp mono" id="sAsg" value="${esc(a.asgari)}" inputmode="decimal"></label>
+        <label class="fld"><span>Kıdem tazminatı tavanı, TL <em>· altı ayda bir güncellenir</em></span><input class="inp mono" id="sTav" value="${esc(a.kidemTavan||"")}" inputmode="decimal"></label>
         <label class="fld"><span>Belge klasörü <em>· bu dosyaya göre yol</em></span><input class="inp" id="sKls" value="${esc(a.klasor)}"></label>
       </div>
       <p class="note">Asgari ücret, sözleşmede ücrete dâhil sayılabilecek fazla çalışma süresini hesaplamakta kullanılır. Her yıl yeni tutar yürürlüğe girince güncelleyin.</p>
@@ -531,7 +533,7 @@ function viewSettings(){
 /* ---------------- Sihirbaz ---------------- */
 let WZ=null;
 function newWizard(){
-  WZ={adim:0,co:curCo(),k:{ad:"",soyad:"",tc:"",dogumYeri:"",dogumTarihi:"",adres:"",tebligat:"",telefon:"",acil:"",iban:""},
+  WZ={adim:0,co:curCo(),k:{ad:"",soyad:"",tc:"",dogumYeri:"",dogumTarihi:"",uyruk:"tc",adres:"",tebligat:"",telefon:"",acil:"",iban:""},
       i:{gorev:"",gorevDiger:"",santiye:"",baslama:today(),ucretTuru:"aylik",ucret:""},
       c:{cekirdek:"",projeSirasi:"",yaziliBugun:"evet",goruntu:"hayir"},err:{}};
 }
@@ -556,6 +558,7 @@ function viewWizard(){
       ${f("k","ad","Adı")}${f("k","soyad","Soyadı")}
       ${f("k","tc","T.C. kimlik numarası",'inputmode="numeric" maxlength="11"',"text","","mono")}${f("k","telefon","Telefon",'inputmode="tel"',"text","","mono")}
       ${f("k","dogumYeri","Doğum yeri")}${f("k","dogumTarihi","Doğum tarihi","","date")}
+      <label class="fld"><span>Uyruğu <em>· yabancı uyruklu işçide çalışma izni adımı eklenir</em></span><select class="inp" data-w="k.uyruk"><option value="tc" ${K.uyruk!=="yabanci"?"selected":""}>T.C. vatandaşı</option><option value="yabanci" ${K.uyruk==="yabanci"?"selected":""}>Yabancı uyruklu</option></select></label><div></div>
       ${f("k","adres","Yerleşim yeri adresi <em>· uzak şantiye mesafesi bu adrese göre hesaplanır</em>","","text","full")}
       ${f("k","tebligat","Tebligat adresi <em>· farklıysa</em>","","text","full")}
       ${f("k","acil","Acil durumda aranacak kişi <em>· adı, yakınlığı, telefonu</em>","","text","full")}
@@ -728,7 +731,7 @@ function openEdit(){
   const sts=DB.santiyeler[w.sirket]||[], sozDone=((w.surecler||[]).find(p=>p.tur==="giris")||{adimlar:[]}).adimlar.some(s=>(s.kod==="A1"||s.kod==="A2")&&s.durum==="tamam");
   modal("İşçi bilgilerini düzelt veya tamamla",`
     <p style="margin:0 0 10px;font-weight:600">Kimlik ve iletişim</p>
-    <div class="grid2">${f("ad","Adı")}${f("soyad","Soyadı")}${f("tc","T.C. kimlik no","text","mono")}${f("telefon","Telefon","text","mono")}${f("dogumTarihi","Doğum tarihi","date")}${f("dogumYeri","Doğum yeri")}
+    <div class="grid2">${f("ad","Adı")}${f("soyad","Soyadı")}${f("tc","T.C. kimlik no","text","mono")}${f("telefon","Telefon","text","mono")}${f("dogumTarihi","Doğum tarihi","date")}${f("dogumYeri","Doğum yeri")}<label class="fld"><span>Uyruğu</span><select class="inp" data-ed="uyruk"><option value="tc" ${K.uyruk!=="yabanci"?"selected":""}>T.C. vatandaşı</option><option value="yabanci" ${K.uyruk==="yabanci"?"selected":""}>Yabancı uyruklu</option></select></label><div></div>
     <div class="full">${f("iban","IBAN","text","mono")}</div><div class="full">${f("adres","Yerleşim yeri adresi")}</div>${f("tebligat","Tebligat adresi")}${f("acil","Acil durumda aranacak kişi")}</div>
     <p style="margin:18px 0 10px;font-weight:600">İş</p>
     <div class="grid2">

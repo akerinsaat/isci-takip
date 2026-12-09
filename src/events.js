@@ -126,6 +126,8 @@ document.addEventListener("click",e=>{
     case "tileclose":ROUTE.tile=null;UI.form=null;render();break;
     case "wsel":{const w=curWorker();const x=w&&(w.surecler||[]).flatMap(p=>p.adimlar.map(s=>({p,s}))).find(x=>x.s.id===el.dataset.s);ROUTE.mode="all";ROUTE.tile=x?key(w,x.p,x.s):null;UI.form=null;render();break;}
     case "done":completeStep(el.dataset.k,"tamam");break;
+    case "evrakeksik":{const k=el.dataset.k,{w}=findByKey(k);const D=evrakDurum(w);
+      ask("Eksik evrakla kapat",`Şu zorunlu belgeler henüz teslim alınmadı: ${D.eksik.map(e=>e.ad).join(", ")}. Adım yine de kapatılsın mı? Eksikler işçinin dosyasında görünmeye devam eder.`,"Kapat",()=>completeStep(k,"tamam",today(),"Eksik evrakla kapatıldı: "+D.eksik.map(e=>e.ad).join(", ")));break;}
     case "formopen":UI.form=el.dataset.k;render();{const n=$("#fNote");if(n)n.focus();}break;
     case "formclose":UI.form=null;render();break;
     case "doneform":completeStep(el.dataset.k,"tamam",$("#fDate").value||today(),$("#fNote").value.trim());break;
@@ -185,7 +187,7 @@ document.addEventListener("click",e=>{
       const rest=DB.kullanicilar.filter(k=>k.id!==x.id), orphan=!x.hepsi&&!rest.some(k=>k.rol===x.rol||k.hepsi);
       ask("Kullanıcıyı kaldır",`${x.ad} kullanıcılardan kaldırılsın mı? Yaptığı işlemlerin kaydı silinmez.${orphan?` Dikkat: ${ROLES[x.rol]} görevinde başka kimse yok; bu göreve düşen adımlar kimsenin listesine gelmez. Önce yerine birini ekleyin.`:""}`,"Kaldır",()=>{bury(x.id);DB.kullanicilar=DB.kullanicilar.filter(k=>k.id!==x.id);save();render();},{danger:true});break;}
     case "savesettings":
-      DB.ayar.asgari=parseTL($("#sAsg").value);DB.ayar.klasor=$("#sKls").value.trim()||"İşçi Belge Seti";
+      DB.ayar.asgari=parseTL($("#sAsg").value);DB.ayar.kidemTavan=$("#sTav")?parseTL($("#sTav").value):(DB.ayar.kidemTavan||"");DB.ayar.klasor=$("#sKls").value.trim()||"İşçi Belge Seti";
       save();render();toast("Ayarlar kaydedildi.");break;
     case "backup":{
       const b=new Blob([JSON.stringify(DB,null,1)],{type:"application/json"});
