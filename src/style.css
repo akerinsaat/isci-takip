@@ -8,7 +8,7 @@
   --ink:#1b1b1b; --ink2:#444; --mute:#6f6f6f; --faint:#9a9a9a;
   --line:#e3e3e3; --line2:#efefef; --bg:#f3f3f3; --card:#fff;
   --late:#b4261a;
-  --acc:#E8501A; --acc-ink:#C9420F; --acc-soft:#fff5ef;
+  --acc:#1F5F6E; --acc-ink:#174A56; --acc-soft:#eef5f6;
 }
 body[data-co="akagac"]{--acc:#133324;--acc-ink:#8f5f2c;--acc-soft:#f6f1ea}
 *{box-sizing:border-box}
@@ -24,8 +24,8 @@ svg.i{width:18px;height:18px;flex:none;stroke:currentColor;fill:none;stroke-widt
 /* ---------- üst çubuk ---------- */
 .top{position:sticky;top:0;z-index:20;height:56px;background:#fff;border-bottom:1px solid var(--line);display:flex;align-items:center;gap:18px;padding:0 20px}
 .top .lg{display:flex;align-items:center;height:56px}
-.top .lg svg{height:28px;width:auto;display:block}
-body[data-co="akagac"] .top .lg svg{height:36px}
+.top .lg img{height:36px;width:auto;display:block}
+body[data-co="akagac"] .top .lg img{height:36px}
 .sw{position:relative;border-left:1px solid var(--line);padding-left:16px}
 .sw>button{display:flex;align-items:center;gap:8px;font-weight:600;padding:6px 8px;border-radius:4px}
 .sw>button:hover{background:var(--bg)}
@@ -36,7 +36,7 @@ body[data-co="akagac"] .top .lg svg{height:36px}
 .menu button.on{font-weight:600}
 .menu button .say{margin-left:auto;color:var(--mute);font-size:12.5px}
 .menu .mk{width:26px;height:26px;flex:none}
-.menu .mk svg{width:26px;height:26px;display:block}
+.menu .mk img{width:28px;height:28px;display:block}
 .search{margin:0 auto;position:relative;width:min(440px,36vw)}
 .search input{width:100%;height:36px;background:var(--bg);border:1px solid var(--line);border-radius:4px;padding:0 12px 0 36px;outline:none}
 .search input:focus{background:#fff;border-color:#bdbdbd;box-shadow:inset 0 -2px var(--acc)}
@@ -300,8 +300,8 @@ dl.kv dd small{display:block;color:var(--mute);font-size:12.5px}
 .login .card{width:min(760px,100%);background:#fff;border:1px solid var(--line);border-radius:8px}
 .login .lh{display:flex;align-items:center;gap:20px;padding:26px 30px;border-bottom:1px solid var(--line)}
 .login .lh .logos{display:flex;gap:18px;align-items:center}
-.login .lh .logos svg{height:30px;width:auto;display:block}
-.login .lh .logos svg+svg{height:38px}
+.login .lh .logos img{height:44px;width:auto;display:block}
+.login .lh .logos img+img{height:40px}
 .login .lh .t{margin-left:auto;text-align:right;color:var(--mute);font-size:13px}
 .login .lb{padding:26px 30px 30px}
 .login h1{font:700 34px var(--cond);margin:0 0 4px}
@@ -334,7 +334,7 @@ body[data-co="akagac"] .toast button{color:#e0b789}
   body>*:not(#printArea){display:none!important}
   #printArea{display:block;font:9.5pt/1.45 var(--ui);color:#000}
   .p-kafa{display:flex;justify-content:space-between;align-items:flex-end;border-bottom:1.2pt solid #000;padding-bottom:8pt;margin-bottom:14pt}
-  .p-kafa svg{height:24pt;width:auto}
+  .p-kafa img{height:24pt;width:auto}
   .p-kafa .t{font:600 15pt var(--ui);text-align:right}
   .p-kafa .t small{display:block;font:7.5pt var(--mono);margin-top:3pt;font-weight:400}
   .p-unvan{font:8pt var(--mono);margin:-8pt 0 12pt}

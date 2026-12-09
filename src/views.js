@@ -9,7 +9,7 @@ Object.assign(ICONS,{
   shield:'<path d="M12 3l7 3v6c0 4.5-3 7.5-7 9-4-1.5-7-4.5-7-9V6z"/>'
 });
 function ic(n,s=18){return `<svg class="i" width="${s}" height="${s}" viewBox="0 0 24 24">${ICONS[n]||""}</svg>`;}
-function logo(co,kind){const k=co==="akeroglu"?"aker":co;const L=LOGOS[k];return L&&L[kind]?L[kind]:`<b>${COMPANIES[co].ad}</b>`;}
+function logo(co,kind){const L=LOGOS[co];return L&&L[kind]?L[kind]:`<b>${COMPANIES[co].ad}</b>`;}
 
 let ROUTE={v:"inbox"};
 let UI={menu:null,form:null};       /* açık menü; tarih/not formu açık adım */
