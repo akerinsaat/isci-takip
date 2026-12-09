@@ -106,7 +106,7 @@ function syncFoot(){
 }
 function sideNav(){
   const u=me(), co=curCo(), q=myQueue().length, late=coLate(co).length, v=ROUTE.v==="worker"||ROUTE.v==="new"?"workers":ROUTE.v;
-  const b=(id,icn,t,badge,cls="")=>`<button class="${v===id?"on":""}" data-act="nav" data-v="${id}">${ic(icn)}<span class="tx">${t}</span>${badge?`<span class="b ${cls}">${badge}</span>`:""}</button>`;
+  const b=(id,icn,t,badge,cls="")=>`<button class="${v===id?"on":""}" data-act="nav" data-v="${id}" aria-label="${t}${badge?" ("+badge+")":""}" title="${t}">${ic(icn)}<span class="tx">${t}</span>${badge?`<span class="b ${cls}">${badge}</span>`:""}</button>`;
   return `<nav class="side">
     ${b("inbox","inbox","İşlerim",q||"")}
     ${b("workers","users","İşçiler","")}
@@ -140,8 +140,8 @@ function headline(w){
   if(w.durum==="devredildi")return {t:"Devredildi",s:"",c:"gone"};
   const late=lateSteps(w).length;
   if(!onSite(w)){const n=stepsAhead(w);return {t:`İşbaşına ${n} adım`,s:late?`${late} adımın süresi geçti`:"",c:late?"late":""};}
-  const o=openSteps(w).length;
-  return {t:"Sahada",s:late?`${late} adımın süresi geçti`:o?`${o} açık adım`:"dosya tamam",c:late?"late":""};
+  const o=openSteps(w).length, sk=skippedSteps(w).length;
+  return {t:"Sahada",s:late?`${late} adımın süresi geçti`:sk?`${sk} adım atlandı, eksik`:o?`${o} açık adım`:"dosya tamam",c:late||sk?"late":""};
 }
 function segBar(p,sel,cls=""){
   if(!p)return "";
@@ -227,7 +227,7 @@ function viewInbox(){
   if(!activeIn(co).length)return `<div class="pagehead"><div><h1>Bekleyen işlerim</h1><p>${COMPANIES[co].ad}</p></div></div>
     <div class="box empty"><h3>Henüz işçi kaydı yok</h3><p>Yeni bir işçi geldiğinde kaydını açın. Sözleşmeden işbaşına kadar her adım, sırası gelince ilgili kişinin bu ekranına düşer.</p><button class="btn p" data-act="new">${ic("plus")} Yeni işçi kaydı</button></div>`;
   if(!q.length){
-    const doneToday=activeIn(co).flatMap(w=>(w.surecler||[]).flatMap(p=>p.adimlar)).filter(s=>s.kisiId===u.id&&s.kayit&&s.kayit.slice(0,10)===new Date().toISOString().slice(0,10)).length;
+    const doneToday=activeIn(co).flatMap(w=>(w.surecler||[]).flatMap(p=>p.adimlar)).filter(s=>s.kisiId===u.id&&s.kayit&&iso(new Date(s.kayit))===today()).length;
     return `<div class="pagehead"><div><h1>Bekleyen işlerim</h1><p>${COMPANIES[co].ad} · ${ROLES[u.rol]}</p></div><div class="r"><button class="btn" data-act="new">${ic("plus")} Yeni işçi</button></div></div>
     <div class="box empty"><h3>Size düşen iş yok</h3><p>${doneToday?`Bugün ${doneToday} adımı tamamladınız. `:""}Önceki adımlar bitince sıradaki işler buraya gelir.</p><button class="btn" data-act="nav" data-v="workers">İşçi listesine git</button></div>`;
   }
@@ -596,7 +596,7 @@ function viewWizard(){
       <dt>Görev</dt><dd>${esc(tmp.is.gorev)}</dd>
       <dt>Şantiye</dt><dd>${esc(santiyeAdi(WZ.co,I.santiye))}</dd>
       <dt>İlk çalışma günü</dt><dd>${tr(I.baslama)}</dd>
-      <dt>Ücret</dt><dd>${I.ucret?`${money(String(I.ucret).replace(",","."))} TL brüt, `+(I.ucretTuru==="aylik"?"aylık":"günlük"):"—"}</dd>
+      <dt>Ücret</dt><dd>${parseTL(I.ucret)?`${money(parseTL(I.ucret))} TL brüt, `+(I.ucretTuru==="aylik"?"aylık":"günlük"):"—"}</dd>
       <dt>Sözleşme</dt><dd>${tmp.kararlar.sozlesme} · ${DOCS[tmp.kararlar.sozlesme]}</dd>
     </dl>
     ${(()=>{const m=missingInfo(tmp);return m.length?`<div class="missing"><b>${m.length} bilgi eksik veya kontrol edilmeli.</b> Kayıt yine açılır; bu bilgiler işçinin dosyasında tamamlanana kadar hatırlatılır.<ul>${m.map(x=>`<li><span>${x.ad}</span>${esc(x.m)}</li>`).join("")}</ul></div>`:"";})()}
@@ -616,7 +616,7 @@ function viewWizard(){
 }
 function fsNoteHtml(){
   const I=WZ.i;if(!(I.ucretTuru==="aylik"&&I.ucret&&DB.ayar.asgari))return "";
-  const f=fazlaSaat(String(I.ucret).replace(",","."));
+  const f=fazlaSaat(parseTL(I.ucret));
   return `<p class="note">${f!==null?`Ücrete dâhil sayılabilecek fazla çalışma: ayda en çok <b>${String(f).replace(".",",")} saat</b>.`:"Ücret asgari ücreti aşmıyor; ücrete dâhil fazla çalışma kaydı kullanılmaz."} Ayarlardaki brüt asgari ücret: ${money(DB.ayar.asgari)} TL.</p>`;
 }
 function validateStep(){
@@ -653,7 +653,7 @@ function draftWorker(){
   const g=WZ.i.gorev==="Diğer"&&WZ.i.gorevDiger?WZ.i.gorevDiger:WZ.i.gorev;
   return {id:uid(),sirket:WZ.co,durum:"aktif",olusturma:today(),kaydeden:u?u.ad:"",kaydedenId:u?u.id:"",
     kimlik:Object.assign({},WZ.k,{ad:WZ.k.ad.trim(),soyad:WZ.k.soyad.trim(),iban:WZ.k.iban.replace(/\s+/g,"").toUpperCase()}),
-    is:Object.assign({},WZ.i,{gorev:g,gorevSecim:WZ.i.gorev,ucret:String(WZ.i.ucret).replace(",",".")}),
+    is:Object.assign({},WZ.i,{gorev:g,gorevSecim:WZ.i.gorev,ucret:parseTL(WZ.i.ucret)||String(WZ.i.ucret||"")}),
     kararlar:Object.assign({},WZ.c,{sozlesme:kr.s,gerekce:kr.g,kararYok:!kr0}),surecler:[]};
 }
 function bindWizard(){
@@ -661,7 +661,10 @@ function bindWizard(){
     const [o,k]=el.dataset.w.split(".");
     const set=()=>{(o==="k"?WZ.k:WZ.i)[k]=el.value;};
     if(el.tagName==="SELECT")el.addEventListener("change",()=>{set();render();});
-    else el.addEventListener("input",()=>{set();if(k==="ucret"){const n=$("#fsNote");if(n)n.innerHTML=fsNoteHtml();}});
+    else{el.addEventListener("input",()=>{if(k==="tc"){const v=el.value.replace(/\D/g,"").slice(0,11);if(v!==el.value)el.value=v;}set();if(k==="ucret"){const n=$("#fsNote");if(n)n.innerHTML=fsNoteHtml();}});
+      /* alan bırakılınca uyarı hemen o alanın altında görünür */
+      el.addEventListener("blur",ev=>{if(ev.relatedTarget&&ev.relatedTarget.tagName==="BUTTON")return;const E=checkWorker(WZ.k,WZ.i,WZ.c,WZ.co,null), msg=(k==="tc"&&!E.tc&&E.tcDiger)?E.tcDiger:(String(el.value).trim()?E[k]:"");
+        const h=el.parentElement.querySelector(".hintw");if(h)h.textContent=msg||"";el.classList.toggle("warn",!!msg);});}
   });
 }
 
@@ -695,14 +698,18 @@ function startProc(){
   const w=curWorker(), P=PROCS[PM.k];
   const missing=P.sorular.filter(q=>(!q.kosul||q.kosul(PM.c))&&q.tip!=="text"&&!PM.c[q.id]);
   if(missing.length){$("#pmErr").textContent="Eksik cevap: "+missing.map(q=>q.t).join(", ");return;}
+  if(["kaza","kacinma","disiplin"].includes(PM.k)&&PM.c.tarih>today()){$("#pmErr").textContent="Olay tarihi ileri bir tarih olamaz.";return;}
   const r=P.kur(w,PM.c);
   const np={id:uid(),tur:PM.k,baslik:P.baslik,baslangic:today(),cevaplar:PM.c,ozet:r.ozet,adimlar:r.adimlar,acan:me().ad};
   w.surecler.push(np);
   save();closeModal();ROUTE.mode="all";{const f=np.adimlar.find(s=>stepState(np,s)==="cur");ROUTE.tile=f?key(w,np,f):null;}render();toast(P.baslik+" süreci açıldı.");
 }
 const FINISH={
-  santiye:(w,p)=>{if(p.cevaplar&&p.cevaplar.yeni)w.is.santiye=p.cevaplar.yeni;},
-  ayrilis:(w,p)=>{if(p.adimlar.filter(s=>!s.opsiyonel).every(closedStatus)&&w.durum==="aktif"){w.durum="ayrildi";w.ayrilis=p.cevaplar.tarih;}}
+  /* yalnız kalıcı nakilde bağlı şantiye değişir; geçici görevlendirmede asıl şantiye kalır */
+  santiye:(w,p)=>{if(p.cevaplar&&p.cevaplar.yeni&&p.cevaplar.tur==="nakil")w.is.santiye=p.cevaplar.yeni;},
+  ayrilis:(w,p)=>{if(p.adimlar.filter(s=>!s.opsiyonel).every(closedStatus)&&w.durum==="aktif"){w.durum="ayrildi";w.ayrilis=p.cevaplar.tarih;
+    /* açık kalan diğer süreçler kapanır; adımları kimsenin listesinde kalmaz */
+    (w.surecler||[]).forEach(o=>{if(o!==p&&!o.kapandi){o.kapandi=today();o.ayrilislaKapandi=true;}});}}
 };
 function checkProcClose(w,p){
   const req=p.adimlar.filter(s=>!s.opsiyonel);
@@ -739,7 +746,7 @@ function saveEdit(){
   const w=curWorker(),n={},ni={};
   document.querySelectorAll("[data-ed]").forEach(el=>n[el.dataset.ed]=el.value.trim());
   document.querySelectorAll("[data-ei]").forEach(el=>ni[el.dataset.ei]=el.value.trim());
-  n.iban=(n.iban||"").replace(/\s+/g,"").toUpperCase();ni.ucret=(ni.ucret||"").replace(/\./g,"").replace(",",".");
+  n.iban=(n.iban||"").replace(/\s+/g,"").toUpperCase();ni.ucret=parseTL(ni.ucret)||(ni.ucret||"");
   Object.assign(w.kimlik,n);Object.assign(w.is,ni,{gorevSecim:ni.gorev});
   const sz=$("[data-ek=sozlesme]");
   if(sz&&!sz.disabled&&sz.value!==w.kararlar.sozlesme){w.kararlar.sozlesme=sz.value;w.kararlar.gerekce=(w.kararlar.gerekce||"")+` Sözleşme türü sonradan ${sz.value} olarak değiştirildi.`;}
@@ -779,7 +786,8 @@ function toast(m,undoKey){
   document.querySelectorAll(".toast").forEach(x=>x.remove());clearTimeout(TT);
   const t=document.createElement("div");t.className="toast";
   t.innerHTML=`<span>${esc(m)}</span>${undoKey?`<button data-act="undo" data-k="${undoKey}">Geri al</button>`:""}`;
-  document.body.appendChild(t);TT=setTimeout(()=>t.remove(),undoKey?6000:2600);
+  document.body.appendChild(t);TT=setTimeout(()=>t.remove(),undoKey?6000:Math.min(9000,Math.max(2600,String(m).length*55)));
+  t.setAttribute("role","status");
 }
 function curWorker(){return DB.isciler.find(x=>x.id===ROUTE.id);}
 function findByKey(k){const [wid,pid,sid]=k.split("|");const w=DB.isciler.find(x=>x.id===wid);const p=w&&w.surecler.find(x=>x.id===pid);return {w,p,s:p&&p.adimlar.find(x=>x.id===sid)};}

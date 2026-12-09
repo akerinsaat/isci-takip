@@ -77,12 +77,29 @@ const KEY = "akerGrubuIsciTakip.v1";
 let DB = load();
 function blank(){return {rev:0,silinen:[],ayar:{asgari:"",klasor:"İşçi Belge Seti"},kullanicilar:[],santiyeler:{aker:[],akeroglu:[],akagac:[]},isciler:[],aktif:"aker"};}
 function load(){if(SERVER)return blank();try{const d=JSON.parse(localStorage.getItem(KEY));if(d&&d.isciler)return migrate(Object.assign(blank(),d));}catch(e){}return blank();}
+/* yedek dosyasının yapısı: bozuk kayıtlar yüklenmeden önce yakalanır */
+function validateDB(d){
+  const bad=[];
+  if(!d||typeof d!=="object"||Array.isArray(d))return ["Dosya bir İşçi Takip yedeği değil."];
+  if(!Array.isArray(d.isciler))return ["İşçi listesi yok."];
+  if(d.kullanicilar!==undefined&&!Array.isArray(d.kullanicilar))bad.push("Kullanıcı listesi bozuk.");
+  d.isciler.forEach((w,i)=>{
+    if(!w||typeof w!=="object"||!w.id||!w.kimlik||typeof w.kimlik!=="object"||!w.is||typeof w.is!=="object"||!Array.isArray(w.surecler||[])||(w.surecler||[]).some(p=>!p||!Array.isArray(p.adimlar)))
+      bad.push(`${i+1}. işçi kaydı bozuk`);
+  });
+  return bad;
+}
 function migrate(d){
+  (d.isciler||[]).forEach(w=>{w.kararlar=w.kararlar||{sozlesme:"A1"};w.surecler=w.surecler||[];w.evrak=w.evrak||{};});
   /* v2'deki tek "uygulayan yetkili" kaydı, yönetici yetkili ilk kullanıcıya dönüşür */
   if(!d.kullanicilar.length&&d.ayar.yetkili){
     d.kullanicilar.push({id:uid(),ad:d.ayar.yetkili,unvan:d.ayar.unvan||"",rol:"mudur",sirketler:["aker","akeroglu","akagac"],hepsi:true,yonetici:true});
   }
-  delete d.ayar.yetkili;delete d.ayar.unvan;ensureEvrak(d);return d;
+  delete d.ayar.yetkili;delete d.ayar.unvan;ensureEvrak(d);
+  /* adım açıklamalarında yalnız kalın/italik/satır başı kalır (dışarıdan gelen dosyaya karşı) */
+  const clean=t=>typeof t==="string"?t.replace(/<(?!\/?(b|i|br)\b)[^>]*>/gi,"").replace(/<(\/?)(b|i|br)\b[^>]*>/gi,"<$1$2>"):t;
+  (d.isciler||[]).forEach(w=>(w.surecler||[]).forEach(p=>(p.adimlar||[]).forEach(st=>{st.ne=clean(st.ne);st.sonNot=clean(st.sonNot);})));
+  return d;
 }
 
 /* ======================================================================
@@ -123,7 +140,15 @@ function addWorkdays(s,n){if(!s)return "";const d=parse(s);let k=0;while(k<n){d.
 function daysLeft(s){return Math.round((parse(s)-parse(today()))/864e5);}
 function trUpper(s){return (s||"").replace(/i/g,"İ").replace(/ı/g,"I").toUpperCase();}
 function fullName(w){const n=((w.kimlik.ad||"")+" "+trUpper(w.kimlik.soyad||"")).trim();return n||"Adı girilmemiş işçi";}
-function maskTc(t){return t&&t.length===11?t.slice(0,3)+"•••••"+t.slice(8):(t||"—");}
+function maskTc(t){t=String(t||"");return t.length===11?esc(t.slice(0,3))+"•••••"+esc(t.slice(8)):(esc(t)||"—");}
+/* Türkçe yazılmış tutar: "45.000,50" "45000,5" "45.000" "45000.50" → "45000.5" */
+function parseTL(v){
+  let t=String(v??"").replace(/[\s₺]|TL/gi,"");if(!t)return "";
+  if(t.includes(",")&&t.includes("."))t=t.replace(/\./g,"").replace(",",".");
+  else if(t.includes(","))t=t.replace(",",".");
+  else if(/^\d{1,3}(\.\d{3})+$/.test(t))t=t.replace(/\./g,"");
+  const n=Number(t);return isFinite(n)&&n>0?String(Math.round(n*100)/100):"";
+}
 function tcValid(t){
   if(!/^[1-9][0-9]{10}$/.test(t))return false;
   const d=t.split("").map(Number);
@@ -362,7 +387,8 @@ function checkWorker(K,I,C,co,selfId){
   if(!(K.soyad||"").trim())E.soyad="Soyadı girilmedi.";
   if(!(K.tc||"").trim())E.tc="T.C. kimlik numarası girilmedi.";
   else if(!tcValid(K.tc))E.tc="Bu T.C. kimlik numarası doğrulanamadı; rakamları kontrol edin.";
-  else if(DB.isciler.some(w=>w.id!==selfId&&w.sirket===co&&w.durum==="aktif"&&w.kimlik.tc===K.tc))E.tc="Bu T.C. numarasıyla aktif bir kayıt daha var.";
+  else if(DB.isciler.some(w=>w.id!==selfId&&w.sirket===co&&w.durum==="aktif"&&w.kimlik.tc===K.tc))E.tc="Bu T.C. numarasıyla bu şirkette aktif bir kayıt var.";
+  else{const o=DB.isciler.find(w=>w.id!==selfId&&w.sirket!==co&&w.durum==="aktif"&&w.kimlik.tc===K.tc);if(o)E.tcDiger=`Bu kişi ${COMPANIES[o.sirket].ad} altında da aktif çalışıyor; iki bordro olmamalı (devir için A9, geçici geçiş için A10 kullanın).`;}
   if(!(K.telefon||"").trim())E.telefon="Telefon girilmedi.";
   if(!(K.adres||"").trim())E.adres="Yerleşim yeri adresi girilmedi.";
   if(!(K.iban||"").trim())E.iban="IBAN girilmedi. Ücret yalnız bankadan ödeneceği için ilk ödemeden önce tamamlanmalı.";
@@ -371,7 +397,10 @@ function checkWorker(K,I,C,co,selfId){
   else if(I.gorev==="Diğer"&&I.gorevDiger!==undefined&&!(I.gorevDiger||"").trim())E.gorevDiger="Görevin adı yazılmadı.";
   if(!I.santiye)E.santiye="Şantiye seçilmedi.";
   if(!I.baslama)E.baslama="İlk çalışma günü girilmedi; son günler hesaplanamaz.";
-  if(!(Number(String(I.ucret||"").replace(",","."))>0))E.ucret="Brüt ücret girilmedi.";
+  {const u=Number(parseTL(I.ucret)), M=Number(DB.ayar.asgari)||0;
+    if(!(u>0))E.ucret=String(I.ucret||"").trim()?"Ücret okunamadı; örnek: 45.000 veya 45.000,50":"Brüt ücret girilmedi.";
+    else if(M&&I.ucretTuru!=="gunluk"&&u<M)E.ucret=`Aylık brüt ücret asgari ücretin (${money(M)} TL) altında; kontrol edin.`;
+    else if(M&&I.ucretTuru!=="gunluk"&&u>M*30)E.ucret="Ücret olağandışı yüksek görünüyor; kontrol edin.";}
   if(C&&!C.sozlesme){if(!C.cekirdek)E.cekirdek="Sözleşme türü kararlaştırılmadı; adımlar geçici olarak A1’e göre kurulur.";
     else if(C.cekirdek==="hayir"&&!C.projeSirasi)E.projeSirasi="Kaçıncı proje olduğu seçilmedi; adımlar geçici olarak A1’e göre kurulur.";}
   if(C&&C.kararYok)E.cekirdek="Sözleşme türü kararlaştırılmadı.";
