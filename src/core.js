@@ -91,7 +91,7 @@ function migrate(d){
    ====================================================================== */
 const SKEY="akerGrubuIsciTakip.oturum";
 let MEMID=null;
-function me(){let id=MEMID;if(!id){try{id=sessionStorage.getItem(SKEY);}catch(e){}}return DB.kullanicilar.find(u=>u.id===id)||null;}
+function me(){if(SERVER&&window.SUNUCU_KULLANICI)return DB.kullanicilar.find(u=>u.id===window.SUNUCU_KULLANICI)||null;let id=MEMID;if(!id){try{id=sessionStorage.getItem(SKEY);}catch(e){}}return DB.kullanicilar.find(u=>u.id===id)||null;}
 function setMe(id){MEMID=id||null;try{if(id)sessionStorage.setItem(SKEY,id);else sessionStorage.removeItem(SKEY);}catch(e){}}
 function initials(ad){return (ad||"").trim().split(/\s+/).filter(Boolean).slice(0,2).map(x=>x[0]).join("").toLocaleUpperCase("tr");}
 function userCos(u){return (u&&u.sirketler&&u.sirketler.length?u.sirketler:Object.keys(COMPANIES)).filter(k=>COMPANIES[k]);}
@@ -102,7 +102,7 @@ function nowHM(){const d=new Date(),z=n=>String(n).padStart(2,"0");return z(d.ge
 function stamp(s,durum,tarih,not){
   const u=me();
   s.durum=durum;s.tarih=tarih||today();s.kisi=u?u.ad:"";s.kisiId=u?u.id:"";s.kisiRol=u?u.rol:"";
-  s.saat=nowHM();s.kayit=new Date().toISOString();if(not!==undefined)s.not=not;
+  s.saat=nowHM();s.kayit=new Date(nowMs()).toISOString();if(not!==undefined)s.not=not;
 }
 function save(){markChanges(DB);if(!SERVER){try{localStorage.setItem(KEY,JSON.stringify(DB));}catch(e){}}if(SHARED.state==="ok")saveShared();}
 function bury(id){(DB.silinen=DB.silinen||[]).push(id);}

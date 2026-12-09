@@ -552,3 +552,6 @@ nav.side .sy.demo{background:#d49a2a}nav.side .sy.ok{background:#2f8f5b}nav.side
 .menu.dlm .ft.p{color:#9b2c1f;border-color:#e6c1bb;background:#fbf3f2}
 .dlw.sm{margin-left:8px;vertical-align:middle}.dlw.sm .btn{height:28px;width:28px;color:var(--mute)}
 .boxhead .r{display:flex;align-items:center}
+nav.side .foot.bad{color:#b4261a;font-weight:600}
+nav.side .foot.bad .sy{animation:sypulse 1.2s ease-in-out infinite}
+@keyframes sypulse{50%{opacity:.35}}

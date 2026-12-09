@@ -21,12 +21,14 @@ function entities(d){
   out.push(["ayar",d.ayar,strip(d.ayar,[])]);
   (d.kullanicilar||[]).forEach(u=>out.push(["u:"+u.id,u,strip(u,[])]));
   Object.entries(d.santiyeler||{}).forEach(([co,a])=>(a||[]).forEach(s=>out.push(["s:"+s.id,s,strip(s,[])])));
-  (d.isciler||[]).forEach(w=>{out.push(["w:"+w.id,w,strip(w,["surecler"])]);
+  (d.isciler||[]).forEach(w=>{out.push(["w:"+w.id,w,strip(w,["surecler","kimlik","is","kararlar","evrak"])]);
+    /* kimlik, iş ve sözleşme bilgileri ayrı ayrı izlenir: biri telefonu düzeltirken öbürünün işaretlediği evrak kaybolmaz */
+    ["kimlik","is","kararlar"].forEach(f=>{if(w[f]&&typeof w[f]==="object")out.push(["w"+f+":"+w.id,w[f],strip(w[f],[])]);});
     (w.surecler||[]).forEach(p=>{out.push(["p:"+p.id,p,strip(p,["adimlar"])]);(p.adimlar||[]).forEach(s=>out.push(["a:"+s.id,s,strip(s,[])]));});});
   return out;
 }
 function snapshot(d){SNAP={};entities(d).forEach(([k,,j])=>SNAP[k]=j);}
-function markChanges(d){const now=Date.now();entities(d).forEach(([k,o,j])=>{if(SNAP[k]!==j){o.degisti=now;SNAP[k]=j;}});}
+function markChanges(d){const now=nowMs();entities(d).forEach(([k,o,j])=>{if(SNAP[k]!==j){o.degisti=now;SNAP[k]=j;}});}
 
 /* --- birleştirme: aynı kayıtta sonra değiştirilen kazanır --- */
 function mergeList(a,b,dead,deep){
@@ -52,7 +54,9 @@ function mergeDB(remote,local){
   r.kullanicilar=mergeList(remote.kullanicilar,local.kullanicilar,dead);
   r.santiyeler={};
   Object.keys(COMPANIES).forEach(co=>r.santiyeler[co]=mergeList((remote.santiyeler||{})[co],(local.santiyeler||{})[co],dead));
+  const part=(win,lose,f)=>{const a=win[f],b=lose[f];if(!a||!b)return a||b;return (b.degisti||0)>(a.degisti||0)?b:a;};
   r.isciler=mergeList(remote.isciler,local.isciler,dead,(win,lose)=>Object.assign({},win,{
+    kimlik:part(win,lose,"kimlik"),is:part(win,lose,"is"),kararlar:part(win,lose,"kararlar"),
     evrak:mergeEvrak(win.evrak,lose.evrak),
     surecler:mergeList(win.surecler,lose.surecler,dead,(pw,pl)=>Object.assign({},pw,{adimlar:mergeList(pw.adimlar,pl.adimlar,dead)}))
   }));
@@ -61,47 +65,83 @@ function mergeDB(remote,local){
 }
 
 /* --- dosya okuma / yazma --- */
-function cache(){if(!SERVER){try{localStorage.setItem(KEY,JSON.stringify(DB));}catch(e){}}}
-async function readShared(){
+function cache(){if(!SERVER){try{localStorage.setItem(KEY,JSON.stringify(DB));}catch(e){SHARED.err="Tarayıcı belleği doldu; son değişiklikler saklanamadı. Yedek alıp ortak kayıt dosyasına ya da ofis sunucusuna geçin.";toast(SHARED.err);}}}
+/* sunucu saati: değişiklik damgaları bilgisayar saatine değil sunucu saatine göre atılır */
+let CLOCK_OFF=0;
+function clockFrom(r){const t=+r.headers.get("X-Sunucu-Zaman");if(t)CLOCK_OFF=t-Date.now();}
+function nowMs(){return Date.now()+CLOCK_OFF;}
+const PENDKEY="akerGrubuIsciTakip.bekleyen";
+function keepPending(){if(SERVER&&(DIRTY||SHARED.pending)){try{sessionStorage.setItem(PENDKEY,JSON.stringify(DB));}catch(e){}}}
+function toLogin(){keepPending();location.href="giris";const e=new Error("Oturum süresi doldu.");e.oturum=true;throw e;}
+async function readShared(known){
   let t;
-  if(SERVER){const r=await fetch("api/kayit",{cache:"no-store",credentials:"same-origin"});
-    if(r.status===401){location.href="giris";throw new Error("Oturum süresi doldu.");}
-    if(!r.ok)throw new Error("Sunucu yanıt vermedi ("+r.status+").");t=await r.text();}
-  else{const f=await SHARED.handle.getFile();t=await f.text();}
+  if(SERVER){
+    const q=known?`?rev=${encodeURIComponent(DB.rev||0)}&donem=${encodeURIComponent(DB.donem||"")}`:"";
+    const r=await fetch("api/kayit"+q,{cache:"no-store",credentials:"same-origin"});clockFrom(r);
+    if(r.status===401)toLogin();
+    if(r.status===204)return "same";
+    if(!r.ok)throw new Error("Sunucu yanıt vermedi ("+r.status+").");t=await r.text();
+    if(!t.trim()){SHARED.base=0;return null;}
+    let d;try{d=JSON.parse(t);}catch(e){throw new Error("Sunucudaki kayıt okunamadı.");}
+    SHARED.base=d.rev||0;return migrate(Object.assign(blank(),d));}
+  const f=await SHARED.handle.getFile();t=await f.text();
   if(!t.trim()){SHARED.base=0;return null;}const d=JSON.parse(t);SHARED.base=d.rev||0;if(!d.isciler)throw new Error("Bu dosya bir İşçi Takip kayıt dosyası değil.");return migrate(Object.assign(blank(),d));}
 async function writeShared(d,base){
-  if(SERVER){const r=await fetch("api/kayit",{method:"PUT",credentials:"same-origin",headers:{"Content-Type":"application/json","X-Taban-Rev":String(base===undefined?(SHARED.base||0):base)},body:JSON.stringify(d)});
+  if(SERVER){
+    const r=await fetch("api/kayit",{method:"PUT",credentials:"same-origin",headers:{"Content-Type":"application/json","X-Taban-Rev":String(base===undefined?(SHARED.base||0):base)},body:JSON.stringify(d)});clockFrom(r);
+    if(r.status===401)toLogin();
+    let j={};try{j=await r.json();}catch(e){}
     if(r.status===409){const e=new Error("çakışma");e.cakisma=true;throw e;}
-    if(r.status===401){location.href="giris";throw new Error("Oturum süresi doldu.");}
-    if(!r.ok)throw new Error("Sunucu kaydı almadı ("+r.status+").");SHARED.base=d.rev;return;}
-  const w=await SHARED.handle.createWritable();await w.write(JSON.stringify(d,null,1));await w.close();}
-let WRITING=Promise.resolve(), DIRTY=false;
+    if(!r.ok)throw new Error(j.hata||("Sunucu kaydı almadı ("+r.status+")."));
+    d.rev=j.rev;SHARED.base=j.rev;return j;}
+  const w=await SHARED.handle.createWritable();await w.write(JSON.stringify(d,null,1));await w.close();return {};}
+let WRITING=Promise.resolve(), DIRTY=false, RETRY=null;
+/* sunucu yedekten geri döndüyse (yeni dönem) eldeki eski kayıt birleştirilmez, sunucudaki alınır */
+function adoptRemote(remote,msg){DB=remote;snapshot(DB);try{sessionStorage.removeItem(PENDKEY);}catch(e){}SHARED.pending=false;DIRTY=false;if(msg)toast(msg);render();}
 function saveShared(){
   DIRTY=true;
   WRITING=WRITING.then(async()=>{
     if(!DIRTY)return;DIRTY=false;
     try{
-      let changed=false;
+      let changed=false, res={};
       for(let i=0;;i++){
-        const remote=await readShared(), base=SHARED.base;
-        if(remote&&(remote.rev||0)!==(DB.rev||0)){const before=JSON.stringify(DB);DB=mergeDB(remote,DB);changed=changed||JSON.stringify(DB)!==before;}
-        DB.rev=Date.now();
-        try{await writeShared(DB,base);break;}catch(e){if(!e.cakisma||i>=4)throw e;}
+        if(!SERVER||i>0||SHARED.pending){
+          const remote=await readShared();
+          if(remote&&SERVER&&(remote.donem||"")!==(DB.donem||"")){adoptRemote(remote,"Kayıtlar yönetici tarafından yedekten geri yüklendi. Son değişikliğiniz uygulanmadı; lütfen kontrol edip yeniden yapın.");return;}
+          if(remote&&(remote.rev||0)!==(DB.rev||0)){const before=JSON.stringify(DB);DB=mergeDB(remote,DB);changed=changed||JSON.stringify(DB)!==before;}
+          if(!remote&&SERVER)SHARED.base=0;
+        }
+        const base=SHARED.base;
+        if(!SERVER)DB.rev=Date.now();
+        try{res=await writeShared(DB,base)||{};break;}
+        catch(e){if(!e.cakisma||i>=8)throw e;await new Promise(r=>setTimeout(r,150+Math.random()*400*i));}
       }
       cache();snapshot(DB);
-      SHARED.last=nowHM();SHARED.err="";
-      if(changed)softRender();
-    }catch(e){SHARED.err=e.message||String(e);toast("Ortak dosyaya yazılamadı: "+SHARED.err);}
+      SHARED.last=nowHM();SHARED.err="";SHARED.pending=false;try{sessionStorage.removeItem(PENDKEY);}catch(e){}
+      if(res.duzeltildi){const remote=await readShared();if(remote)adoptRemote(remote,"Yetkinizin dışındaki bir değişiklik sunucuda geri alındı."+(res.notlar&&res.notlar.length?" ("+res.notlar[0]+")":""));return;}
+      if(changed)softRender();else renderSync();
+    }catch(e){
+      if(e.oturum)return;
+      SHARED.err=e.message||String(e);SHARED.pending=true;keepPending();renderSync();
+      toast(SERVER?"Kaydedilemedi: "+SHARED.err+" Bağlantı gelince kendiliğinden yeniden denenecek; sayfayı kapatmayın.":"Ortak dosyaya yazılamadı: "+SHARED.err);
+      if(SERVER){clearTimeout(RETRY);RETRY=setTimeout(()=>{if(SHARED.pending)saveShared();},5000);}
+    }
   });
   return WRITING;
 }
 async function pullShared(){
   if(SHARED.state!=="ok")return;
-  try{const remote=await readShared();
-    if(remote&&(remote.rev||0)>(DB.rev||0)){DB=mergeDB(remote,DB);DB.rev=remote.rev;cache();snapshot(DB);softRender();}
-    SHARED.last=nowHM();SHARED.err="";
-  }catch(e){SHARED.err=e.message||String(e);}
+  if(SHARED.pending)return saveShared();
+  try{const remote=await readShared(SERVER);
+    if(remote==="same"){}
+    else if(remote&&SERVER&&(remote.donem||"")!==(DB.donem||"")){adoptRemote(remote,"Kayıtlar yönetici tarafından yedekten geri yüklendi.");}
+    else if(remote&&(SERVER?(remote.rev||0)!==(DB.rev||0):(remote.rev||0)>(DB.rev||0))){const r=remote.rev;DB=mergeDB(remote,DB);DB.rev=r;cache();snapshot(DB);softRender();}
+    SHARED.last=nowHM();if(SHARED.err){SHARED.err="";renderSync();}
+  }catch(e){if(!e.oturum){SHARED.err=e.message||String(e);renderSync();}}
 }
+/* yalnız sol alttaki eşitleme göstergesini tazele */
+function renderSync(){const f=document.querySelector("nav.side .foot");if(!f){return;}const t=syncFoot();f.outerHTML=t;}
+window.addEventListener("beforeunload",e=>{if(SERVER&&(DIRTY||SHARED.pending)){keepPending();e.preventDefault();e.returnValue="";}});
 /* yazı yazılırken ekranı yenileme */
 function softRender(){const a=document.activeElement;if(a&&/INPUT|SELECT|TEXTAREA/.test(a.tagName))return;if($("#modalRoot").innerHTML)return;render();}
 
@@ -137,9 +177,13 @@ async function goLocal(){SHARED.handle=null;SHARED.state="local";SHARED.name="";
 async function bootServer(){
   SHARED.name="ofis sunucusu";
   try{const remote=await readShared();
-    if(remote)DB=remote;else{DB.rev=Date.now();await writeShared(DB);}
+    if(remote)DB=remote;else{DB=blank();SHARED.base=0;}
     snapshot(DB);SHARED.state="ok";SHARED.last=nowHM();
-  }catch(e){SHARED.err=e.message||String(e);SHARED.state="down";}
+    /* oturum düşmeden önce kaydedilemeyen değişiklikler */
+    let p=null;try{p=JSON.parse(sessionStorage.getItem(PENDKEY)||"null");}catch(e){}
+    if(p&&p.isciler&&(p.donem||"")===(DB.donem||"")){DB=mergeDB(DB,migrate(Object.assign(blank(),p)));DB.rev=SHARED.base;markChanges(DB);saveShared();toast("Oturum kapanmadan önce kaydedilemeyen değişiklikler sunucuya gönderildi.");}
+    else{try{sessionStorage.removeItem(PENDKEY);}catch(e){}}
+  }catch(e){if(e.oturum)return;SHARED.err=e.message||String(e);SHARED.state="down";}
   render();
   setInterval(()=>{if(SHARED.state==="down")bootServerRetry();else pullShared();},10000);
   window.addEventListener("focus",pullShared);

@@ -20,8 +20,8 @@ function completeStep(k,durum,tarih,not){
 function evrakSet(k,e,val){
   const {w,p,s}=findByKey(k);if(!s)return;
   w.evrak=w.evrak||{};const u=me(), cur=w.evrak[e];
-  if(val===null||(cur&&cur.d===val))w.evrak[e]={d:null,kayit:new Date().toISOString(),kisi:u?u.ad:""};
-  else w.evrak[e]={d:val,tarih:today(),kisi:u?u.ad:"",kisiId:u?u.id:"",kayit:new Date().toISOString()};
+  if(val===null||(cur&&cur.d===val))w.evrak[e]={d:null,kayit:new Date(nowMs()).toISOString(),kisi:u?u.ad:""};
+  else w.evrak[e]={d:val,tarih:today(),kisi:u?u.ad:"",kisiId:u?u.id:"",kayit:new Date(nowMs()).toISOString()};
   const D=evrakDurum(w);
   if(!D.eksik.length&&!closedStatus(s)){stamp(s,"tamam");s.oto=true;checkProcClose(w,p);toast("Zorunlu evrakların hepsi tamam; adım tamamlandı.");}
   else if(D.eksik.length&&s.oto&&closedStatus(s)){s.durum="bekliyor";s.tarih="";s.kisi="";s.kisiId="";s.kisiRol="";s.saat="";s.kayit="";s.oto=false;p.kapandi=null;}
@@ -31,17 +31,46 @@ function undoStep(k){
   const {w,p,s}=findByKey(k);if(!s)return;
   if(p.adimlar.some(o=>o.id!==s.id&&closedStatus(o)&&(o.kayit||"")>(s.kayit||""))){toast("Bundan sonra işaretlenmiş adımlar var; önce onları geri alın.");return;}
   if(p.tur==="ayrilis"&&w.durum==="ayrildi"){w.durum="aktif";delete w.ayrilis;}
+  const u=me();
+  (s.gecmis=s.gecmis||[]).push({islem:"geri alındı",kisi:u?u.ad:"",zaman:new Date(nowMs()).toISOString(),onceki:{durum:s.durum,kisi:s.kisi,tarih:s.tarih,saat:s.saat,not:s.not||""}});
   s.durum="bekliyor";s.tarih="";s.kisi="";s.kisiId="";s.kisiRol="";s.saat="";s.kayit="";s.not="";p.kapandi=null;
   save();document.querySelectorAll(".toast").forEach(x=>x.remove());
   if(ROUTE.v==="inbox")ROUTE.sel=k;else if(ROUTE.v==="worker"){ROUTE.sel=s.id;ROUTE.tile=null;}
   render();
 }
 function readFile(input){
-  const f=input.files[0];if(!f)return;const rd=new FileReader();
-  rd.onload=()=>{try{const d=JSON.parse(rd.result);if(!d.isciler)throw 0;
-    ask("Yedeği yükle",`Yedekte ${d.isciler.length} işçi kaydı var. Bu bilgisayardaki kayıtların yerine yüklensin mi?`,"Yükle",()=>{
-    DB=migrate(Object.assign(blank(),d));save();setMe(null);go({v:"inbox"});toast("Yedek yüklendi.");});}catch(_){toast("Dosya okunamadı.");}};
+  const f=input.files[0];input.value="";if(!f)return;
+  if(!isAdmin()){toast("Geri yükleme yalnız yöneticilerdedir.");return;}
+  const rd=new FileReader();
+  rd.onload=()=>{let d;try{d=JSON.parse(rd.result);}catch(_){toast("Dosya okunamadı; bu bir İşçi Takip yedeği değil.");return;}
+    if(!d||!Array.isArray(d.isciler)||!Array.isArray(d.kullanicilar||[])||typeof d!=="object"){toast("Bu dosya bir İşçi Takip yedeği değil.");return;}
+    try{migrate(Object.assign(blank(),JSON.parse(rd.result)));}catch(_){toast("Yedek dosyasının yapısı bozuk; yüklenmedi.");return;}
+    ask("Yedekten geri yükle",`Yedekte ${d.isciler.length} işçi kaydı var. Şu anki bütün kayıtların yerine geçer; o tarihten sonra yapılan işlemler kaybolur.${SERVER?" Herkesin ekranı bu yedeğe döner.":""}`,"Geri yükle",async()=>{
+      if(SERVER){const r=await api("api/geri-yukle",{veri:d});if(r)location.reload();return;}
+      DB=migrate(Object.assign(blank(),d));save();setMe(null);go({v:"inbox"});toast("Yedek yüklendi.");},{danger:true});};
   rd.readAsText(f);
+}
+/* sunucuya yönetim istekleri */
+async function api(url,body){
+  try{const r=await fetch(url,{method:"POST",credentials:"same-origin",headers:{"Content-Type":"application/json"},body:JSON.stringify(body||{})});
+    if(r.status===401){toLogin();return null;}
+    const j=await r.json().catch(()=>({}));
+    if(!r.ok){toast(j.hata||("İşlem yapılamadı ("+r.status+")."));return null;}
+    return j;}catch(e){if(!e.oturum)toast("Sunucuya ulaşılamadı.");return null;}
+}
+async function showServerBackups(){
+  let L=[];try{const r=await fetch("api/yedekler",{credentials:"same-origin"});L=await r.json();if(!r.ok)throw new Error(L.hata);}catch(e){toast(e.message||"Yedekler okunamadı.");return;}
+  const fmt=t=>{const d=new Date(t),z=n=>String(n).padStart(2,"0");return `${z(d.getDate())}.${z(d.getMonth()+1)}.${d.getFullYear()} ${z(d.getHours())}:${z(d.getMinutes())}`;};
+  modal("Sunucudaki yedekler",L.length?`<p style="margin:0 0 10px;color:var(--mute)">Bir yedeğe dönülürse o andan sonra yapılan işlemler kaybolur. Dönmeden önce “Yedek dosyası indir” ile şimdiki hâli saklayın.</p>
+    <table class="t"><thead><tr><th>Yedek zamanı</th><th>Tür</th><th>Boyut</th><th></th></tr></thead><tbody>${L.slice(0,60).map(x=>`<tr><td class="num">${fmt(x.zaman)}</td><td>${x.tur}</td><td class="num">${Math.max(1,Math.round(x.boyut/1024))} KB</td><td style="text-align:right"><button class="lnk" data-act="srvrestore" data-n="${esc(x.ad)}" data-t="${esc(fmt(x.zaman))}">Bu yedeğe dön</button></td></tr>`).join("")}</tbody></table>`
+    :`<p style="margin:0">Henüz yedek yok. Sunucu ilk değişiklikte yedek almaya başlar.</p>`,`<button class="btn" data-act="closemodal">Kapat</button>`);
+}
+function pwChange(){
+  modal("Şifremi değiştir",`<label class="fld"><span>Şu anki şifre</span><input class="inp" type="password" id="pwOld" autocomplete="current-password"></label>
+    <label class="fld" style="margin-top:12px"><span>Yeni şifre (en az 8 karakter)</span><input class="inp" type="password" id="pwNew" autocomplete="new-password"></label>
+    <label class="fld" style="margin-top:12px"><span>Yeni şifre, tekrar</span><input class="inp" type="password" id="pwNew2" autocomplete="new-password"></label><p class="err" id="pwErr"></p>`,
+    `<button class="btn" data-act="closemodal">Vazgeç</button><button class="btn p" data-act="pwsave">Değiştir</button>`);
+  $("#pwOld").focus();
 }
 
 document.addEventListener("click",e=>{
@@ -55,9 +84,14 @@ document.addEventListener("click",e=>{
     case "setup":{
       const ad=$("#suAd").value.trim();if(!ad){$("#suErr").textContent="Adı soyadı yazılmalı.";break;}
       const u={id:uid(),ad,unvan:"",rol:$("#suRol").value,sirketler:Object.keys(COMPANIES),hepsi:true,yonetici:true};
+      if(SERVER){const p1=$("#suPw").value,p2=$("#suPw2").value;
+        if(p1.length<8){$("#suErr").textContent="Şifre en az 8 karakter olmalı.";break;}
+        if(p1!==p2){$("#suErr").textContent="İki şifre aynı değil.";break;}
+        DB.kullanicilar.push(u);save();
+        WRITING.then(()=>SHARED.pending?null:api("api/sifre",{hedef:u.id,yeni:p1})).then(r=>{if(r)location.reload();});break;}
       DB.kullanicilar.push(u);save();setMe(u.id);go({v:"sites"});toast("Hoş geldiniz. Önce şantiyeleri ekleyin.");break;}
     case "login":setMe(el.dataset.id);ROUTE={v:"inbox"};{const u=me();if(!userCos(u).includes(DB.aktif))DB.aktif=userCos(u)[0];}render();break;
-    case "switchuser":setMe(null);WZ=null;go({v:"inbox"});break;
+    case "switchuser":if(SERVER){location.href="cikis";break;}setMe(null);WZ=null;go({v:"inbox"});break;
     case "menu":UI.menu=UI.menu===el.dataset.m?null:el.dataset.m;render();break;
     case "company":DB.aktif=el.dataset.k;save();WZ=null;go({v:ROUTE.v==="worker"||ROUTE.v==="new"?"workers":ROUTE.v});break;
     case "nav":if(el.dataset.v==="new"){newWizard();}WZ=el.dataset.v==="new"?WZ:null;go({v:el.dataset.v});break;
@@ -120,7 +154,8 @@ document.addEventListener("click",e=>{
       if(id)Object.assign(DB.kullanicilar.find(x=>x.id===id),o);else DB.kullanicilar.push(Object.assign({id:uid()},o));
       save();closeModal();render();toast("Kullanıcı kaydedildi.");break;}
     case "userdel":{const x=DB.kullanicilar.find(k=>k.id===el.dataset.id);
-      ask("Kullanıcıyı kaldır",`${x.ad} kullanıcılardan kaldırılsın mı? Yaptığı işlemlerin kaydı silinmez.`,"Kaldır",()=>{bury(x.id);DB.kullanicilar=DB.kullanicilar.filter(k=>k.id!==x.id);save();render();},{danger:true});break;}
+      const rest=DB.kullanicilar.filter(k=>k.id!==x.id), orphan=!x.hepsi&&!rest.some(k=>k.rol===x.rol||k.hepsi);
+      ask("Kullanıcıyı kaldır",`${x.ad} kullanıcılardan kaldırılsın mı? Yaptığı işlemlerin kaydı silinmez.${orphan?` Dikkat: ${ROLES[x.rol]} görevinde başka kimse yok; bu göreve düşen adımlar kimsenin listesine gelmez. Önce yerine birini ekleyin.`:""}`,"Kaldır",()=>{bury(x.id);DB.kullanicilar=DB.kullanicilar.filter(k=>k.id!==x.id);save();render();},{danger:true});break;}
     case "savesettings":
       DB.ayar.asgari=$("#sAsg").value.replace(/\./g,"").replace(",",".").trim();DB.ayar.klasor=$("#sKls").value.trim()||"İşçi Belge Seti";
       save();render();toast("Ayarlar kaydedildi.");break;
@@ -134,6 +169,16 @@ document.addEventListener("click",e=>{
     case "askyes":{const f=ASK;const v=$("#askIn")?$("#askIn").value.trim():undefined;ASK=null;closeModal();if(f)f(v);break;}
     case "demo":seedDemo();break;
     case "clearall":clearAll();break;
+    case "srvbackups":showServerBackups();break;
+    case "srvrestore":{const n=el.dataset.n,t=el.dataset.t;closeModal();
+      ask("Yedeğe dön",`Kayıtlar ${t} tarihli yedeğe döndürülsün mü? Bu andan sonra yapılan işlemler kaybolur ve herkesin ekranı bu yedeğe döner.`,"Yedeğe dön",async()=>{const r=await api("api/geri-yukle",{yedek:n});if(r)location.reload();},{danger:true});break;}
+    case "pwchange":pwChange();break;
+    case "pwsave":{const o=$("#pwOld").value,n=$("#pwNew").value,n2=$("#pwNew2").value;
+      if(n.length<8){$("#pwErr").textContent="Yeni şifre en az 8 karakter olmalı.";break;}
+      if(n!==n2){$("#pwErr").textContent="İki şifre aynı değil.";break;}
+      api("api/sifre",{eski:o,yeni:n}).then(r=>{if(r){closeModal();toast("Şifreniz değiştirildi.");}});break;}
+    case "pwreset":{const x=DB.kullanicilar.find(k=>k.id===el.dataset.id);if(!x)break;
+      ask("Şifreyi sıfırla",`${x.ad} kullanıcısının şifresi sıfırlansın mı? Açık oturumları kapanır; bir sonraki girişte ofis şifresiyle girip yeni şifresini kendisi belirler.`,"Sıfırla",async()=>{const r=await api("api/sifre",{hedef:x.id,sifirla:true});if(r)toast("Şifre sıfırlandı.");});break;}
     case "closemodal":case "veil":ASK=null;closeModal();break;
   }
 });
@@ -150,6 +195,22 @@ document.addEventListener("input",e=>{
 document.addEventListener("keydown",e=>{
   if(e.key==="Escape"){closeModal();if(ROUTE.tile){ROUTE.tile=null;UI.form=null;render();}if(UI.menu){UI.menu=null;render();}}
   if(e.key==="Enter"&&e.target.dataset.input==="search"){const b=$("#sres button");if(b)b.click();}
+  if(e.key==="Enter"&&e.target.id==="askIn"){e.preventDefault();const y=$("[data-act=askyes]");if(y)y.click();return;}
+  /* tıklanabilir tablo satırları ve kartlar klavyeyle de açılır */
+  if((e.key==="Enter"||e.key===" ")&&e.target.matches("tr[data-act],.tile[data-act],.qi[data-act],[role=button][data-act]")){e.preventDefault();e.target.click();return;}
+  /* açık pencerede Tab dışarı kaçmaz */
+  if(e.key==="Tab"){const dlg=document.querySelector("#modalRoot .dlg")||document.querySelector(".tdlg");if(!dlg)return;
+    const f=[...dlg.querySelectorAll('button,a[href],input:not(.hidden),select,textarea,[tabindex]:not([tabindex="-1"])')].filter(x=>!x.disabled&&x.offsetParent!==null);if(!f.length)return;
+    const first=f[0],last=f[f.length-1];
+    if(!dlg.contains(document.activeElement)){e.preventDefault();first.focus();}
+    else if(e.shiftKey&&document.activeElement===first){e.preventDefault();last.focus();}
+    else if(!e.shiftKey&&document.activeElement===last){e.preventDefault();first.focus();}}
 });
+/* pencere açılınca odak içine, kapanınca açan düğmeye */
+let LASTFOCUS=null;
+new MutationObserver(()=>{const dlg=document.querySelector("#modalRoot .dlg");
+  if(dlg&&!dlg.contains(document.activeElement)){LASTFOCUS=document.activeElement;const f=dlg.querySelector("input:not(.hidden),select,textarea,.dlg-f .btn.p,.dlg-f .btn");if(f)f.focus();}
+  if(!dlg&&LASTFOCUS&&document.body.contains(LASTFOCUS)){LASTFOCUS.focus();LASTFOCUS=null;}
+}).observe(document.getElementById("modalRoot"),{childList:true});
 snapshot(DB);
 bootShared();

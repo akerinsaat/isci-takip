@@ -38,6 +38,10 @@ function seedDemo(){
   toast("Örnek verilerle açıldı. Kişiler ve numaralar uydurmadır.");
 }
 function clearAll(){
+  if(!isAdmin()){toast("Bu işlem yalnız yöneticilerdedir.");return;}
+  if(SERVER){ask("Bütün işçi kayıtlarını sil","Sunucudaki bütün işçi ve şantiye kayıtları silinir; kullanıcılar ve ayarlar kalır. Sunucu silmeden önce yedek alır. Onaylamak için kutuya SİL yazın.","Hepsini sil",async v=>{
+      if((v||"").toLocaleUpperCase("tr")!=="SİL"){toast("Onay yazılmadı; hiçbir şey silinmedi.");return;}
+      const r=await api("api/sifirla",{onay:"SİL"});if(r)location.reload();},{danger:true,input:true,wide:true});return;}
   ask("Bütün kayıtları sil","Bu bilgisayardaki bütün işçi, kullanıcı ve şantiye kayıtları silinir. Önce yedek almanızı öneririm.","Hepsini sil",()=>{
     DB=blank();snapshot(DB);save();setMe(null);go({v:"inbox"});toast("Kayıtlar silindi.");},{danger:true});
 }

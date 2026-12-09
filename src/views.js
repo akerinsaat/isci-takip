@@ -23,6 +23,7 @@ function render(){
   if(SHARED.state==="need"){document.body.dataset.co="aker";app.innerHTML=viewConnect();return;}
   if(!DB.kullanicilar.length){document.body.dataset.co="aker";app.innerHTML=viewSetup();return;}
   const u=me();
+  if(!u&&SERVER){location.href="cikis";return;}
   if(!u){document.body.dataset.co="aker";app.innerHTML=viewLogin();return;}
   const w=ROUTE.v==="worker"?curWorker():null;
   if(ROUTE.v==="worker"&&!w){ROUTE={v:"workers"};}
@@ -47,7 +48,7 @@ function render(){
 /* ---------------- giriş ---------------- */
 function viewConnect(){
   return `<div class="login"><div class="card">
-    <div class="lh"><div class="logos">${LOGOS.aker.yatay}${LOGOS.akagac.yatay}</div><div class="t">İşçi özlük ve işe giriş takibi</div></div>
+    <div class="lh"><div class="logos">${LOGOS.aker.yatay}${LOGOS.akeroglu.yatay}${LOGOS.akagac.yatay}</div><div class="t">İşçi özlük ve işe giriş takibi</div></div>
     <div class="lb"><h1>Ortak kayıtlara bağlanın</h1>
       <p>Bu bilgisayar ekibin ortak kayıt dosyasını kullanıyor: <b>${esc(SHARED.name)}</b>. Tarayıcı, güvenlik gereği her açılışta bir kez izin ister.</p>
       ${SHARED.err?`<p class="err">${esc(SHARED.err)}</p>`:""}
@@ -58,13 +59,16 @@ function viewConnect(){
 }
 function viewSetup(){
   return `<div class="login"><div class="card">
-    <div class="lh"><div class="logos">${LOGOS.aker.yatay}${LOGOS.akagac.yatay}</div><div class="t">İşçi özlük ve işe giriş takibi</div></div>
+    <div class="lh"><div class="logos">${LOGOS.aker.yatay}${LOGOS.akeroglu.yatay}${LOGOS.akagac.yatay}</div><div class="t">İşçi özlük ve işe giriş takibi</div></div>
     <div class="lb"><h1>İlk kullanıcıyı tanımlayın</h1>
       <p>Uygulamayı yönetecek kişi. Diğer kullanıcıları, görevlerini ve hangi şirkette çalıştıklarını sonra “Kullanıcılar” bölümünden eklersiniz.</p>
       <div class="grid2">
         <label class="fld"><span>Adı soyadı</span><input class="inp" id="suAd"></label>
         <label class="fld"><span>Görevi</span><select class="inp" id="suRol">${ROLE_PICK.map(r=>`<option value="${r}" ${r==="mudur"?"selected":""}>${ROLES[r]}</option>`).join("")}</select></label>
-      </div><div class="err" id="suErr" style="margin-top:8px"></div>
+      </div>${SERVER?`<div class="grid2" style="margin-top:12px">
+        <label class="fld"><span>Şifreniz (en az 8 karakter)</span><input class="inp" type="password" id="suPw" autocomplete="new-password"></label>
+        <label class="fld"><span>Şifreniz, tekrar</span><input class="inp" type="password" id="suPw2" autocomplete="new-password"></label></div>
+        <p class="note" style="margin-top:6px">Bundan sonra adınızı seçip bu şifreyle girersiniz. Diğer kullanıcılar ilk girişte ofis şifresiyle girip kendi şifrelerini belirler.</p>`:""}<div class="err" id="suErr" style="margin-top:8px"></div>
       <div style="margin-top:18px;display:flex;gap:10px;align-items:center;flex-wrap:wrap"><button class="btn p" data-act="setup">Kaydet ve başla</button>${SERVER?"":`<span style="color:var(--mute)">ya da</span><button class="btn" data-act="demo">Örnek verilerle dene</button>`}</div>
     </div>
     <div class="lf"><span>Ekibiniz uygulamayı zaten kullanıyorsa ortak kayıt dosyasını açın.</span><span style="display:flex;gap:18px">${FS_OK&&!SERVER?`<button class="lnk" data-act="sharedopen">Ortak kayıt dosyasını aç</button>`:""}${SERVER?`<a class="lnk" href="cikis">Oturumu kapat</a>`:`<label class="lnk" style="cursor:pointer">Yedekten geri yükle<input type="file" accept=".json" class="hidden" data-restore></label>`}</span></div>
@@ -73,7 +77,7 @@ function viewSetup(){
 function viewLogin(){
   const us=[...DB.kullanicilar].sort((a,b)=>a.ad.localeCompare(b.ad,"tr"));
   return `<div class="login"><div class="card">
-    <div class="lh"><div class="logos">${LOGOS.aker.yatay}${LOGOS.akagac.yatay}</div><div class="t">İşçi özlük ve işe giriş takibi<br>${new Date().toLocaleDateString("tr-TR",{day:"numeric",month:"long",year:"numeric",weekday:"long"})}</div></div>
+    <div class="lh"><div class="logos">${LOGOS.aker.yatay}${LOGOS.akeroglu.yatay}${LOGOS.akagac.yatay}</div><div class="t">İşçi özlük ve işe giriş takibi<br>${new Date().toLocaleDateString("tr-TR",{day:"numeric",month:"long",year:"numeric",weekday:"long"})}</div></div>
     <div class="lb"><h1>Kullanıcı seçin</h1>
       <p>Yaptığınız her işlem adınız ve saatiyle kaydedilir. Size düşen işler açılışta önünüze gelir.</p>
       <div class="people">${us.map(x=>`<button class="person" data-act="login" data-id="${x.id}"><span class="av">${esc(initials(x.ad))}</span><span><b>${esc(x.ad)}</b><small>${ROLES[x.rol]}${x.unvan?" · "+esc(x.unvan):""}</small></span></button>`).join("")}</div>
@@ -86,13 +90,19 @@ function viewLogin(){
 function topBar(co){
   const u=me(), cos=userCos(u);
   const menuCo=UI.menu==="co"?`<div class="menu">${cos.map(k=>`<button class="${k===co?"on":""}" data-act="company" data-k="${k}"><span class="mk">${logo(k,"isaret")}</span>${COMPANIES[k].ad}<span class="say">${DB.isciler.filter(w=>w.sirket===k&&w.durum==="aktif").length} işçi</span></button>`).join("")}</div>`:"";
-  const menuU=UI.menu==="user"?`<div class="menu" style="left:auto;right:0;top:48px"><button data-act="switchuser">${ic("swap")} Kullanıcı değiştir</button>${u.yonetici?`<button data-act="nav" data-v="users">${ic("users")} Kullanıcılar</button>`:""}<button data-act="nav" data-v="settings">${ic("gear")} Ayarlar ve yedek</button></div>`:"";
+  const menuU=UI.menu==="user"?`<div class="menu" style="left:auto;right:0;top:48px"><button data-act="switchuser">${ic("swap")} ${SERVER?"Çıkış yap":"Kullanıcı değiştir"}</button>${u.yonetici?`<button data-act="nav" data-v="users">${ic("users")} Kullanıcılar</button>`:""}<button data-act="nav" data-v="settings">${ic("gear")} Ayarlar ve yedek</button></div>`:"";
   return `<header class="top">
     <div class="lg">${logo(co,"yatay")}</div>
     <div class="sw"><button data-act="menu" data-m="co" ${cos.length<2?"disabled":""}>${COMPANIES[co].ad}${cos.length>1?'<span class="car">'+ic("chev",14).replace('viewBox','style="transform:rotate(90deg)" viewBox')+'</span>':""}</button>${menuCo}</div>
     <div class="search">${ic("search",16)}<input placeholder="İşçi adı veya T.C. kimlik no ara" data-input="search" autocomplete="off"><div id="sres"></div></div>
     <div style="position:relative"><button class="user" data-act="menu" data-m="user"><span class="n">${esc(u.ad)}<small>${ROLES[u.rol]}</small></span><span class="av">${esc(initials(u.ad))}</span></button>${menuU}</div>
   </header>`;
+}
+function isAdmin(){const u=me();return !!(u&&u.yonetici);}
+function syncFoot(){
+  const ok=SHARED.state==="ok", bad=ok&&(SHARED.pending||SHARED.err);
+  const tip=ok?(bad?"Kaydedilemedi: "+SHARED.err+" Kendiliğinden yeniden deneniyor.":(SERVER?"Ofis sunucusu":"Ortak kayıt: "+SHARED.name)+" · son eşitleme "+SHARED.last):DB.ornek?"Örnek verilerle çalışıyorsunuz":"Kayıtlar bu bilgisayarda";
+  return `<div class="foot${bad?" bad":""}" title="${esc(tip)}" role="status"><span class="sy ${ok?(bad?"err":"ok"):DB.ornek?"demo":""}"></span>${ok?(bad?"Kaydedilmedi":"Eşitlendi"):DB.ornek?"Örnek":"Yerel"}</div>`;
 }
 function sideNav(){
   const u=me(), co=curCo(), q=myQueue().length, late=coLate(co).length, v=ROUTE.v==="worker"||ROUTE.v==="new"?"workers":ROUTE.v;
@@ -106,7 +116,7 @@ function sideNav(){
     <div class="h">Yönetim</div>
     ${u.yonetici?b("users","shield","Kullanıcılar",""):""}
     ${b("settings","gear","Ayarlar","")}
-    <div class="foot" title="${SHARED.state==="ok"?esc("Ortak kayıt: "+SHARED.name+" · son eşitleme "+SHARED.last):DB.ornek?"Örnek verilerle çalışıyorsunuz":"Kayıtlar bu bilgisayarda"}"><span class="sy ${SHARED.state==="ok"?(SHARED.err?"err":"ok"):DB.ornek?"demo":""}"></span>${SHARED.state==="ok"?(SHARED.err?"Yazılamadı":"Eşitlendi"):DB.ornek?"Örnek":"Yerel"}</div>
+    ${syncFoot()}
   </nav>`;
 }
 
@@ -262,7 +272,7 @@ function viewWorkers(){
   <div class="box">
     <div class="boxhead"><div class="filters"><button class="${f==="aktif"?"on":""}" data-act="wf" data-f="aktif">Çalışanlar ${act.length}</button><button class="${f==="gone"?"on":""}" data-act="wf" data-f="gone">Ayrılanlar ${gone.length}</button><button class="${f==="all"?"on":""}" data-act="wf" data-f="all">Tümü</button></div></div>
     ${list.length?`<table class="t"><thead><tr><th>Adı soyadı</th><th>Görev</th><th>Şantiye</th><th>Sözleşme</th><th>Durum</th><th style="width:150px">İşe giriş</th></tr></thead><tbody>
-    ${list.map(w=>{const h=headline(w),g=(w.surecler||[]).find(p=>p.tur==="giris");return `<tr class="click" data-act="open" data-id="${w.id}">
+    ${list.map(w=>{const h=headline(w),g=(w.surecler||[]).find(p=>p.tur==="giris");return `<tr class="click" tabindex="0" data-act="open" data-id="${w.id}">
       <td><b style="font-weight:600">${esc(fullName(w))}</b><div class="who mono">${maskTc(w.kimlik.tc)}</div></td>
       <td>${esc(w.is.gorev)}</td><td>${esc(santiyeAdi(co,w.is.santiye))}</td><td><span class="code">${w.kararlar.sozlesme}</span> <span class="who">${tr(w.is.baslama)}</span></td>
       <td><span class="state ${h.c}">${h.t}</span>${h.s?`<div class="who ${h.c==="late"?"due late":""}">${h.s}</div>`:""}${(()=>{const n=missingInfo(w).length;return n&&w.durum==="aktif"?`<div class="miss-n">${n} eksik bilgi</div>`:"";})()}</td>
@@ -338,7 +348,7 @@ function workerAll(w){
       stages.map(sg=>{const ss=p.adimlar.filter(s=>s.stage===sg);return `<tr class="grp"><td colspan="5">${names[sg]}<span>${ss.filter(closedStatus).length} / ${ss.length}</span></td></tr>`+
         ss.map(s=>{const st=stepState(p,s);const cls=p.kapandi?"":st==="cur"?"cur click":st==="lock"?"lock click":"";
           const undo=lastDone&&lastDone.id===s.id&&!p.kapandi&&s.kayit?` <button class="lnk mute" style="font-size:12.5px;margin-left:8px" data-act="undo" data-k="${key(w,p,s)}">geri al</button>`:"";
-          return `<tr class="${cls}" ${!closedStatus(s)&&!p.kapandi?`data-act="tile" data-k="${key(w,p,s)}"`:""}><td class="code">${s.kod||"—"}</td><td>${esc(s.baslik)}${s.kapi?'<span class="gatemark">işbaşı onayı</span>':""}${s.opsiyonel?'<span class="opt">gerekiyorsa</span>':""}</td><td class="who">${ROLES[stepOwner(s)]}</td><td>${dueCell(s)}</td><td>${statusCell(p,s)}${undo}</td></tr>`;}).join("");}).join("");
+          return `<tr class="${cls}" ${!closedStatus(s)&&!p.kapandi?`tabindex="0" data-act="tile" data-k="${key(w,p,s)}"`:""}><td class="code">${s.kod||"—"}</td><td>${esc(s.baslik)}${s.kapi?'<span class="gatemark">işbaşı onayı</span>':""}${s.opsiyonel?'<span class="opt">gerekiyorsa</span>':""}</td><td class="who">${ROLES[stepOwner(s)]}</td><td>${dueCell(s)}</td><td>${statusCell(p,s)}${undo}</td></tr>`;}).join("");}).join("");
   }).join("");
   return `<div class="box"><table class="t"><thead><tr><th style="width:70px">Belge</th><th>Adım</th><th style="width:170px">Sorumlu</th><th style="width:120px">Son gün</th><th style="width:230px">Durum</th></tr></thead><tbody>${rows}</tbody></table></div>`;
 }
@@ -433,7 +443,7 @@ function viewDue(){
     .sort((a,b)=>a.s.son.localeCompare(b.s.son));
   return `<div class="pagehead"><div><h1>Takvim</h1><p>Son günü yaklaşan ve geçen işler · ${COMPANIES[co].ad}</p></div><div class="r">${dlMenu("dl-d",[["dx","Takvim","x"],["dp","Takvim","p"]])}</div></div>
   <div class="box">${rows.length?`<table class="t"><thead><tr><th style="width:120px">Son gün</th><th style="width:140px"></th><th>İşçi</th><th style="width:60px">Belge</th><th>Adım</th><th>Sorumlu</th><th>Durum</th></tr></thead><tbody>
-  ${rows.map(({w,p,s})=>{const late=daysLeft(s.son)<0;return `<tr class="click" data-act="open" data-id="${w.id}" data-s="${s.id}"><td class="num ${late?"due late":""}">${tr(s.son)}</td><td class="${late||daysLeft(s.son)===0?"due late":"who"}">${rel(s.son)}</td><td>${esc(fullName(w))}</td><td class="code">${s.kod||"—"}</td><td>${esc(s.baslik)}<div class="who">${esc(s.sonNot||"")}</div></td><td class="who">${ROLES[stepOwner(s)]}</td><td>${statusCell(p,s)}</td></tr>`;}).join("")}
+  ${rows.map(({w,p,s})=>{const late=daysLeft(s.son)<0;return `<tr class="click" tabindex="0" data-act="open" data-id="${w.id}" data-s="${s.id}"><td class="num ${late?"due late":""}">${tr(s.son)}</td><td class="${late||daysLeft(s.son)===0?"due late":"who"}">${rel(s.son)}</td><td>${esc(fullName(w))}</td><td class="code">${s.kod||"—"}</td><td>${esc(s.baslik)}<div class="who">${esc(s.sonNot||"")}</div></td><td class="who">${ROLES[stepOwner(s)]}</td><td>${statusCell(p,s)}</td></tr>`;}).join("")}
   </tbody></table>`:`<div class="empty"><h3>Bekleyen süre yok</h3><p>Son günü olan bütün adımlar tamamlanmış.</p></div>`}</div>
   <p class="who" style="margin-top:12px;color:var(--mute);font-size:13px">İş günüyle hesaplanan sürelerde yalnız hafta sonu dışarıda bırakılır; araya resmî tatil giriyorsa son günü ayrıca kontrol edin.</p>`;
 }
@@ -470,7 +480,7 @@ function viewUsers(){
     <td>${ROLES[x.rol]}${x.yonetici?'<div class="who">yönetici</div>':""}</td><td>${userCos(x).map(k=>COMPANIES[k].ad.replace(" İnşaat","")).join(", ")}</td><td class="who">${x.hepsi?"Bütün adımlar":"Yalnız kendi görevi"}</td>
     <td style="text-align:right"><button class="lnk" data-act="useredit" data-id="${x.id}">Düzenle</button></td></tr>`).join("")}
   </tbody></table></div>
-  <p style="color:var(--mute);font-size:13px;margin-top:12px">Uygulama şifre sormaz; açılışta kişi kendi adını seçer. Bilgisayarı başkasıyla paylaşıyorsanız işiniz bitince “Kullanıcı değiştir” ile çıkın.</p>`;
+  <p style="color:var(--mute);font-size:13px;margin-top:12px">${SERVER?"Herkes kendi adını seçip kendi şifresiyle girer. Yeni eklenen kişi ilk girişte ofis şifresini kullanır ve kendi şifresini belirler. Şifresini unutan kişinin şifresini buradan sıfırlayın.":"Bu bilgisayarda uygulama şifre sormaz; açılışta kişi kendi adını seçer. Ekip kullanımında ofis sunucusu kullanın: orada herkesin kendi şifresi olur ve yetkiler sunucuda denetlenir."}</p>`;
 }
 function openUserEdit(id){
   const x=DB.kullanicilar.find(k=>k.id===id)||{ad:"",unvan:"",rol:"ozluk",sirketler:Object.keys(COMPANIES),hepsi:false,yonetici:false};
@@ -482,7 +492,7 @@ function openUserEdit(id){
     <label class="check full"><input type="checkbox" id="uHep" ${x.hepsi?"checked":""}> Bütün görevlerin adımlarını “İşlerim” listesinde görsün <span class="who" style="color:var(--mute)">(müdür ve avukat için)</span></label>
     <label class="check full"><input type="checkbox" id="uYon" ${x.yonetici?"checked":""}> Yönetici: kullanıcıları ekleyip düzenleyebilsin</label>
   </div><div class="err" id="uErr" style="margin-top:10px"></div>`,
-  `${id&&id!==me().id?`<button class="btn warn" data-act="userdel" data-id="${id}" style="margin-right:auto">Kaldır</button>`:""}<button class="btn" data-act="closemodal">Vazgeç</button><button class="btn p" data-act="usersave" data-id="${id||""}">Kaydet</button>`);
+  `${id&&id!==me().id?`<button class="btn warn" data-act="userdel" data-id="${id}" style="margin-right:auto">Kaldır</button>${SERVER?`<button class="btn" data-act="pwreset" data-id="${id}">Şifreyi sıfırla</button>`:""}`:""}<button class="btn" data-act="closemodal">Vazgeç</button><button class="btn p" data-act="usersave" data-id="${id||""}">Kaydet</button>`);
 }
 
 /* ---------------- Ayarlar ---------------- */
@@ -496,7 +506,7 @@ function viewSettings(){
         <label class="fld"><span>Belge klasörü <em>· bu dosyaya göre yol</em></span><input class="inp" id="sKls" value="${esc(a.klasor)}"></label>
       </div>
       <p class="note">Asgari ücret, sözleşmede ücrete dâhil sayılabilecek fazla çalışma süresini hesaplamakta kullanılır. Her yıl yeni tutar yürürlüğe girince güncelleyin.</p>
-      <div style="margin-top:16px"><button class="btn p" data-act="savesettings">Kaydet</button></div></div></div>
+      ${isAdmin()?`<div style="margin-top:16px"><button class="btn p" data-act="savesettings">Kaydet</button></div>`:`<p class="note">Bu ayarları yönetici değiştirir.</p>`}</div></div>
     <div class="box" style="grid-column:1/-1"><div class="boxhead"><h2>Kayıtların yeri</h2><div class="r">${SHARED.state==="ok"?"ortak dosya":"bu bilgisayar"}</div></div><div style="padding:18px">
       ${SERVER?`<p style="margin:0">Kayıtlar ofis sunucusunda tutulur. Her işlem sunucuya hemen yazılır; başkalarının değişiklikleri 10 saniyede bir ve pencereye dönüldüğünde gelir. Sunucu her gün kendiliğinden yedek alır. Son eşitleme ${SHARED.last}.</p>`
       :SHARED.state==="ok"?`<p style="margin:0 0 14px">Kayıtlar ortak dosyada: <b>${esc(SHARED.name)}</b>. Her işlem dosyaya hemen yazılır; başkalarının değişiklikleri 15 saniyede bir ve pencereye dönüldüğünde okunur. Son eşitleme ${SHARED.last}.</p>
@@ -505,9 +515,15 @@ function viewSettings(){
         <div style="display:flex;gap:8px;flex-wrap:wrap"><button class="btn p" data-act="sharedcreate">Ortak kayıt dosyası oluştur</button><button class="btn" data-act="sharedopen">Var olan ortak dosyayı aç</button></div>`
       :`<p style="margin:0;color:#444">Ortak kayıt dosyası Chrome ve Edge tarayıcılarında kullanılabilir. Uygulamayı bu tarayıcılardan biriyle açın.</p>`}
     </div></div>
+    ${SERVER?`<div class="box"><div class="boxhead"><h2>Hesabım</h2></div><div style="padding:18px">
+      <p style="margin:0 0 14px;color:#444">${esc((me()||{}).ad||"")} olarak giriş yaptınız. Şifreniz yalnız sizindir; kimseyle paylaşmayın. Unutursanız yönetici sıfırlar, siz de ofis şifresiyle girip yenisini belirlersiniz.</p>
+      <div style="display:flex;gap:8px;flex-wrap:wrap"><button class="btn" data-act="pwchange">Şifremi değiştir</button><a class="btn" href="cikis">Çıkış yap</a></div></div></div>`:""}
     <div class="box"><div class="boxhead"><h2>Yedek</h2></div><div style="padding:18px">
-      <p style="margin:0 0 14px;color:#444">Kayıtlar yalnız bu bilgisayardaki tarayıcıda tutulur; tarayıcı verileri silinirse kayıtlar da silinir. Haftada en az bir kez yedek alıp arşiv klasörüne koyun.</p>
-      <div style="display:flex;gap:8px;flex-wrap:wrap"><button class="btn" data-act="backup">Yedek dosyası indir</button><button class="btn warn" data-act="clearall">Bütün kayıtları sil</button><label class="btn" style="cursor:pointer">Yedekten geri yükle<input type="file" accept=".json" class="hidden" data-restore></label></div>
+      ${SERVER?`<p style="margin:0 0 14px;color:#444">Sunucu her saat ve her gün kendiliğinden yedek alır (saatlik 7 gün, günlük 90 gün saklanır). Ayrıca haftada bir yedek dosyası indirip arşive koyun.</p>`
+        :`<p style="margin:0 0 14px;color:#444">Kayıtlar yalnız bu bilgisayardaki tarayıcıda tutulur; tarayıcı verileri silinirse kayıtlar da silinir. Haftada en az bir kez yedek alıp arşiv klasörüne koyun.</p>`}
+      <div style="display:flex;gap:8px;flex-wrap:wrap"><button class="btn" data-act="backup">Yedek dosyası indir</button>
+      ${isAdmin()?`${SERVER?`<button class="btn" data-act="srvbackups">Sunucudaki yedekler</button>`:""}<label class="btn" style="cursor:pointer" tabindex="0">Yedek dosyasından geri yükle<input type="file" accept=".json" class="hidden" data-restore></label><button class="btn warn" data-act="clearall">Bütün işçi kayıtlarını sil</button>`:""}</div>
+      ${isAdmin()?"":`<p class="note">Geri yükleme ve silme yalnız yöneticilerdedir.</p>`}
       <p class="note">${DB.isciler.length} işçi kaydı · ${DB.kullanicilar.length} kullanıcı · ${Object.values(DB.santiyeler).flat().length} şantiye</p></div></div>
   </div>`;
 }
@@ -755,9 +771,9 @@ function modal(t,b,f){$("#modalRoot").innerHTML=`<div class="veil" data-act="vei
 function closeModal(){$("#modalRoot").innerHTML="";}
 let ASK=null;
 function ask(t,msg,yes,fn,o={}){ASK=fn;
-  modal(t,`<p style="margin:0">${esc(msg)}</p>${o.input?`<input class="inp mono" id="askIn" style="margin-top:14px;max-width:160px" maxlength="4" inputmode="numeric" autocomplete="off">`:""}`,
+  modal(t,`<p style="margin:0">${esc(msg)}</p>${o.input?`<input class="inp mono" id="askIn" style="margin-top:14px;max-width:160px" maxlength="${o.wide?10:4}" ${o.wide?"":'inputmode="numeric"'} autocomplete="off">`:""}`,
     `<button class="btn" data-act="closemodal">Vazgeç</button><button class="btn ${o.danger?"warn":"p"}" data-act="askyes">${esc(yes)}</button>`);
-  const i=$("#askIn");if(i)i.focus();}
+  const i=$("#askIn");if(i)i.focus();else{const y=$("[data-act=askyes]");if(y)y.focus();}}
 let TT=null;
 function toast(m,undoKey){
   document.querySelectorAll(".toast").forEach(x=>x.remove());clearTimeout(TT);
