@@ -17,6 +17,16 @@ function completeStep(k,durum,tarih,not){
   const miss=p.adimlar.filter(o=>o.g<s.g&&!closedStatus(o)&&!o.opsiyonel).length;
   toast(miss?`${s.kod?s.kod+" · ":""}${s.baslik} kaydedildi. Önceki ${miss} adım hâlâ tamamlanmadı.`:s.kapi?"Sahaya çıkış onaylandı. İşçi çalışmaya başlayabilir.":`${s.kod?s.kod+" · ":""}${s.baslik} kaydedildi.`,k);
 }
+function evrakSet(k,e,val){
+  const {w,p,s}=findByKey(k);if(!s)return;
+  w.evrak=w.evrak||{};const u=me(), cur=w.evrak[e];
+  if(val===null||(cur&&cur.d===val))delete w.evrak[e];
+  else w.evrak[e]={d:val,tarih:today(),kisi:u?u.ad:"",kisiId:u?u.id:"",kayit:new Date().toISOString()};
+  const D=evrakDurum(w);
+  if(!D.eksik.length&&!closedStatus(s)){stamp(s,"tamam");s.oto=true;checkProcClose(w,p);toast("Zorunlu evrakların hepsi tamam; adım tamamlandı.");}
+  else if(D.eksik.length&&s.oto&&closedStatus(s)){s.durum="bekliyor";s.tarih="";s.kisi="";s.kisiId="";s.kisiRol="";s.saat="";s.kayit="";s.oto=false;p.kapandi=null;}
+  save();render();
+}
 function undoStep(k){
   const {w,p,s}=findByKey(k);if(!s)return;
   if(p.adimlar.some(o=>o.id!==s.id&&closedStatus(o)&&(o.kayit||"")>(s.kayit||""))){toast("Bundan sonra işaretlenmiş adımlar var; önce onları geri alın.");return;}
@@ -59,6 +69,8 @@ document.addEventListener("click",e=>{
     case "qsel":ROUTE.sel=el.dataset.k;UI.form=null;render();break;
     case "mode":ROUTE.mode=el.dataset.m;render();break;
     case "tile":ROUTE.tile=el.dataset.k;UI.form=null;render();break;
+    case "evr":evrakSet(el.dataset.k,el.dataset.e,"tamam");break;
+    case "evrna":evrakSet(el.dataset.k,el.dataset.e,"na");break;
     case "tileclose":ROUTE.tile=null;UI.form=null;render();break;
     case "wsel":{const w=curWorker();const x=w&&(w.surecler||[]).flatMap(p=>p.adimlar.map(s=>({p,s}))).find(x=>x.s.id===el.dataset.s);ROUTE.mode="all";ROUTE.tile=x?key(w,x.p,x.s):null;UI.form=null;render();break;}
     case "done":completeStep(el.dataset.k,"tamam");break;

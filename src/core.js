@@ -34,6 +34,36 @@ const GOREVLER = [
   {ad:"Şoför", a3:false, belge:true},
   {ad:"Diğer", a3:false, belge:false}
 ];
+/* işe başlama evrakları (Aker/Akeroğlu listesi) */
+const EVRAK = [
+  {k:"cv",ad:"CV / özgeçmiş"},
+  {k:"nufus",ad:"Nüfus cüzdanı fotokopisi"},
+  {k:"vukuat",ad:"Vukuatlı nüfus kayıt örneği"},
+  {k:"diploma",ad:"Diploma"},
+  {k:"ikamet",ad:"İkametgâh belgesi"},
+  {k:"saglik",ad:"Sağlık raporu",not:"İşyeri hekiminin işe giriş muayenesi ayrı adımdır."},
+  {k:"adli",ad:"Adli sicil belgesi",ops:true,not:"Özel nitelikli kişisel veri (KVKK m.6). Yalnızca işin gerektirdiği hâlde ve açık rıza alınarak istenir."},
+  {k:"foto",ad:"Vesikalık fotoğraf (2 adet)"},
+  {k:"kan",ad:"Kan grubu belgesi",not:"Ehliyette kan grubu yazıyorsa gerekmez."},
+  {k:"askerlik",ad:"Askerlik durum belgesi"},
+  {k:"iban",ad:"Banka IBAN bilgisi"},
+  {k:"ehliyet",ad:"Ehliyet fotokopisi",not:"Araç ve iş makinesi kullananlar için zorunlu."}
+];
+function evrakList(w){
+  const g=GOREVLER.find(x=>x.ad===(w.is||{}).gorev)||{};
+  const arac=!!g.operator||/şoför|sürücü/i.test((w.is||{}).gorev||"");
+  return EVRAK.map(e=>e.k==="ehliyet"?Object.assign({},e,{ops:!arac}):e);
+}
+function evrakDurum(w){
+  const L=evrakList(w), E=w.evrak||{};
+  const req=L.filter(e=>!e.ops), done=req.filter(e=>E[e.k]&&E[e.k].d);
+  return {req:req.length,done:done.length,eksik:req.filter(e=>!(E[e.k]&&E[e.k].d))};
+}
+function evrakStep(){return S({g:1,stage:1,kod:"",baslik:"İşe başlama evrakları",kim:"ozluk",eylem:"evrak",
+  ne:"İşçiden istenen belgeler teslim alındıkça tek tek işaretlenir. Zorunlu belgelerin hepsi gelince adım kendiliğinden tamamlanır.",imza:""});}
+/* eski kayıtlara evrak adımını ekle */
+function ensureEvrak(d){(d.isciler||[]).forEach(w=>{const p=(w.surecler||[]).find(x=>x.tur==="giris");
+  if(p&&!p.kapandi&&!p.adimlar.some(s=>s.eylem==="evrak")){p.adimlar.unshift(evrakStep());}});}
 const ROLES = {mudur:"Şirket müdürü", ozluk:"Özlük", muhasebe:"Muhasebe", sef:"Şantiye şefi", isg:"İSG uzmanı · hekim", avukat:"Avukat", isci:"İşçi"};
 const ROLE_PICK = ["ozluk","muhasebe","sef","isg","mudur","avukat"];
 /* işçinin kendi yaptığı adımları (istifa dilekçesi) özlük takip eder */
@@ -51,7 +81,7 @@ function migrate(d){
   if(!d.kullanicilar.length&&d.ayar.yetkili){
     d.kullanicilar.push({id:uid(),ad:d.ayar.yetkili,unvan:d.ayar.unvan||"",rol:"mudur",sirketler:["aker","akeroglu","akagac"],hepsi:true,yonetici:true});
   }
-  delete d.ayar.yetkili;delete d.ayar.unvan;return d;
+  delete d.ayar.yetkili;delete d.ayar.unvan;ensureEvrak(d);return d;
 }
 
 /* ======================================================================
@@ -136,7 +166,7 @@ function iseGirisSureci(w){
   const k=w.kararlar, g=GOREVLER.find(x=>x.ad===w.is.gorev)||GOREVLER[GOREVLER.length-1];
   const sz=k.sozlesme, bas=w.is.baslama;
   const fs=fazlaSaat(w.is.ucretTuru==="aylik"?w.is.ucret:0);
-  const st=[];
+  const st=[evrakStep()];
   st.push(S({g:1,stage:1,kod:"",baslik:"Sözleşme türü kararı",kim:"mudur",
     ...(k.kararYok
       ?{ne:"Sözleşme türü kayıt sırasında kararlaştırılmadı; adımlar geçici olarak A1’e göre kuruldu. Proje sözleşmesi (A2) gerekiyorsa işçinin Bilgiler bölümünden sözleşme türünü değiştirin. Karar verilince bu adımı tamamlayın.",imza:""}
@@ -361,6 +391,7 @@ function syncGiris(w){
   p.adimlar.forEach(s=>{
     if(closedStatus(s))return;
     const n=t.find(x=>key(x)===key(s)&&x.g===s.g);if(!n)return;
+    if(s.eylem==="evrak")return;
     if(s.g===1){const sz=w.kararlar.sozlesme;s.ne=`Sözleşme türü şu an <b>${sz} ${DOCS[sz]}</b> olarak kayıtlı. Karar doğruysa bu adımı tamamlayın; değilse işçinin bilgilerinden değiştirin.`;return;}
     s.kod=n.kod;s.baslik=n.baslik;s.ne=n.ne;s.son=n.son;s.sonNot=n.sonNot;
   });

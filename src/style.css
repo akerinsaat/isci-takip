@@ -400,3 +400,15 @@ body[data-co="akagac"] .toast button{color:#e0b789}
 .tile .s .sk{color:#8a5a00;font-weight:600}
 .lg.skip{background:#fffaeb;border:1px solid #e0b65a}
 .skipwarn{margin:0 0 14px}.skipwarn .lnk{font-weight:400}
+
+/* İşe başlama evrakları */
+.evlist{margin:6px 0 4px;border-top:1px solid var(--line)}
+.ev{display:grid;grid-template-columns:28px 1fr auto;gap:12px;align-items:center;padding:9px 0;border-bottom:1px solid var(--line2)}
+.evb{width:20px;height:20px;border:1.5px solid #8a8a8a;border-radius:3px;background:#fff;display:flex;align-items:center;justify-content:center;padding:0;color:#fff}
+.evb:hover{border-color:var(--ink)}
+.ev.tamam .evb{background:#2f6b3a;border-color:#2f6b3a}
+.evn small{display:block;color:var(--faint);font-size:12px;line-height:1.35}
+.evr{font-size:13px;color:var(--mute);white-space:nowrap;text-align:right}
+.evr .lnk{font-size:12.5px;margin-left:8px}
+.ev-miss{color:#8a5a00;font-weight:600}
+.ev.na .evn,.ev.ops:not(.tamam) .evn{color:var(--mute)}

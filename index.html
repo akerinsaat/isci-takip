@@ -419,6 +419,18 @@ body[data-co="akagac"] .toast button{color:#e0b789}
 .lg.skip{background:#fffaeb;border:1px solid #e0b65a}
 .skipwarn{margin:0 0 14px}.skipwarn .lnk{font-weight:400}
 
+/* İşe başlama evrakları */
+.evlist{margin:6px 0 4px;border-top:1px solid var(--line)}
+.ev{display:grid;grid-template-columns:28px 1fr auto;gap:12px;align-items:center;padding:9px 0;border-bottom:1px solid var(--line2)}
+.evb{width:20px;height:20px;border:1.5px solid #8a8a8a;border-radius:3px;background:#fff;display:flex;align-items:center;justify-content:center;padding:0;color:#fff}
+.evb:hover{border-color:var(--ink)}
+.ev.tamam .evb{background:#2f6b3a;border-color:#2f6b3a}
+.evn small{display:block;color:var(--faint);font-size:12px;line-height:1.35}
+.evr{font-size:13px;color:var(--mute);white-space:nowrap;text-align:right}
+.evr .lnk{font-size:12.5px;margin-left:8px}
+.ev-miss{color:#8a5a00;font-weight:600}
+.ev.na .evn,.ev.ops:not(.tamam) .evn{color:var(--mute)}
+
 </style>
 </head>
 <body data-co="aker">
@@ -467,6 +479,36 @@ const GOREVLER = [
   {ad:"Şoför", a3:false, belge:true},
   {ad:"Diğer", a3:false, belge:false}
 ];
+/* işe başlama evrakları (Aker/Akeroğlu listesi) */
+const EVRAK = [
+  {k:"cv",ad:"CV / özgeçmiş"},
+  {k:"nufus",ad:"Nüfus cüzdanı fotokopisi"},
+  {k:"vukuat",ad:"Vukuatlı nüfus kayıt örneği"},
+  {k:"diploma",ad:"Diploma"},
+  {k:"ikamet",ad:"İkametgâh belgesi"},
+  {k:"saglik",ad:"Sağlık raporu",not:"İşyeri hekiminin işe giriş muayenesi ayrı adımdır."},
+  {k:"adli",ad:"Adli sicil belgesi",ops:true,not:"Özel nitelikli kişisel veri (KVKK m.6). Yalnızca işin gerektirdiği hâlde ve açık rıza alınarak istenir."},
+  {k:"foto",ad:"Vesikalık fotoğraf (2 adet)"},
+  {k:"kan",ad:"Kan grubu belgesi",not:"Ehliyette kan grubu yazıyorsa gerekmez."},
+  {k:"askerlik",ad:"Askerlik durum belgesi"},
+  {k:"iban",ad:"Banka IBAN bilgisi"},
+  {k:"ehliyet",ad:"Ehliyet fotokopisi",not:"Araç ve iş makinesi kullananlar için zorunlu."}
+];
+function evrakList(w){
+  const g=GOREVLER.find(x=>x.ad===(w.is||{}).gorev)||{};
+  const arac=!!g.operator||/şoför|sürücü/i.test((w.is||{}).gorev||"");
+  return EVRAK.map(e=>e.k==="ehliyet"?Object.assign({},e,{ops:!arac}):e);
+}
+function evrakDurum(w){
+  const L=evrakList(w), E=w.evrak||{};
+  const req=L.filter(e=>!e.ops), done=req.filter(e=>E[e.k]&&E[e.k].d);
+  return {req:req.length,done:done.length,eksik:req.filter(e=>!(E[e.k]&&E[e.k].d))};
+}
+function evrakStep(){return S({g:1,stage:1,kod:"",baslik:"İşe başlama evrakları",kim:"ozluk",eylem:"evrak",
+  ne:"İşçiden istenen belgeler teslim alındıkça tek tek işaretlenir. Zorunlu belgelerin hepsi gelince adım kendiliğinden tamamlanır.",imza:""});}
+/* eski kayıtlara evrak adımını ekle */
+function ensureEvrak(d){(d.isciler||[]).forEach(w=>{const p=(w.surecler||[]).find(x=>x.tur==="giris");
+  if(p&&!p.kapandi&&!p.adimlar.some(s=>s.eylem==="evrak")){p.adimlar.unshift(evrakStep());}});}
 const ROLES = {mudur:"Şirket müdürü", ozluk:"Özlük", muhasebe:"Muhasebe", sef:"Şantiye şefi", isg:"İSG uzmanı · hekim", avukat:"Avukat", isci:"İşçi"};
 const ROLE_PICK = ["ozluk","muhasebe","sef","isg","mudur","avukat"];
 /* işçinin kendi yaptığı adımları (istifa dilekçesi) özlük takip eder */
@@ -484,7 +526,7 @@ function migrate(d){
   if(!d.kullanicilar.length&&d.ayar.yetkili){
     d.kullanicilar.push({id:uid(),ad:d.ayar.yetkili,unvan:d.ayar.unvan||"",rol:"mudur",sirketler:["aker","akeroglu","akagac"],hepsi:true,yonetici:true});
   }
-  delete d.ayar.yetkili;delete d.ayar.unvan;return d;
+  delete d.ayar.yetkili;delete d.ayar.unvan;ensureEvrak(d);return d;
 }
 
 /* ======================================================================
@@ -569,7 +611,7 @@ function iseGirisSureci(w){
   const k=w.kararlar, g=GOREVLER.find(x=>x.ad===w.is.gorev)||GOREVLER[GOREVLER.length-1];
   const sz=k.sozlesme, bas=w.is.baslama;
   const fs=fazlaSaat(w.is.ucretTuru==="aylik"?w.is.ucret:0);
-  const st=[];
+  const st=[evrakStep()];
   st.push(S({g:1,stage:1,kod:"",baslik:"Sözleşme türü kararı",kim:"mudur",
     ...(k.kararYok
       ?{ne:"Sözleşme türü kayıt sırasında kararlaştırılmadı; adımlar geçici olarak A1’e göre kuruldu. Proje sözleşmesi (A2) gerekiyorsa işçinin Bilgiler bölümünden sözleşme türünü değiştirin. Karar verilince bu adımı tamamlayın.",imza:""}
@@ -794,6 +836,7 @@ function syncGiris(w){
   p.adimlar.forEach(s=>{
     if(closedStatus(s))return;
     const n=t.find(x=>key(x)===key(s)&&x.g===s.g);if(!n)return;
+    if(s.eylem==="evrak")return;
     if(s.g===1){const sz=w.kararlar.sozlesme;s.ne=`Sözleşme türü şu an <b>${sz} ${DOCS[sz]}</b> olarak kayıtlı. Karar doğruysa bu adımı tamamlayın; değilse işçinin bilgilerinden değiştirin.`;return;}
     s.kod=n.kod;s.baslik=n.baslik;s.ne=n.ne;s.son=n.son;s.sonNot=n.sonNot;
   });
@@ -985,11 +1028,15 @@ function seedDemo(){
   /* sıradaki adımları sorumlusunun adıyla tamamla */
   const advance=(w,n,day)=>{let k=0;
     while(k<n){const o=openSteps(w).filter(x=>!x.s.enGec)[0];if(!o)break;
-      MEMID=owner[stepOwner(o.s)].id;stamp(o.s,"tamam",day||today(),"");checkProcClose(w,o.p);k++;}};
-  const a=W("Ahmet","Yılmaz","28461937550","Betonarme kalıpçısı",s1,addDays(today(),1),"A2","1",38000);advance(a,6);
-  const h=W("Hasan","Demir","31957284694","İş makinesi / vinç operatörü",s1,addDays(today(),-20),"A1","",52000);advance(h,19,addDays(today(),-21));
+      MEMID=owner[stepOwner(o.s)].id;
+      if(o.s.eylem==="evrak"){w.evrak={};evrakList(w).filter(e=>!e.ops).forEach(e=>{w.evrak[e.k]={d:e.k==="kan"?"na":"tamam",tarih:day||today(),kisi:owner.ozluk.ad,kisiId:owner.ozluk.id,kayit:new Date().toISOString()};});}
+      stamp(o.s,"tamam",day||today(),"");checkProcClose(w,o.p);k++;}};
+  const a=W("Ahmet","Yılmaz","28461937550","Betonarme kalıpçısı",s1,addDays(today(),1),"A2","1",38000);advance(a,7);
+  /* örnek: iki evrak sonradan eksik çıktı */
+  delete a.evrak.diploma;delete a.evrak.saglik;{const ev=a.surecler[0].adimlar.find(s=>s.eylem==="evrak");Object.assign(ev,{durum:"bekliyor",tarih:"",kisi:"",kisiId:"",kisiRol:"",saat:"",kayit:""});}
+  const h=W("Hasan","Demir","31957284694","İş makinesi / vinç operatörü",s1,addDays(today(),-20),"A1","",52000);advance(h,20,addDays(today(),-21));
   const m=W("Mehmet","Kaya","40281736540","Formen / ekip başı",s2,addDays(today(),2),"A2","2",45000);
-  const e=W("Emre","Çelik","51739204832","Betonarme demircisi",s2,addDays(today(),-60),"A1","",40000);advance(e,30,addDays(today(),-61));
+  const e=W("Emre","Çelik","51739204832","Betonarme demircisi",s2,addDays(today(),-60),"A1","",40000);advance(e,31,addDays(today(),-61));
   MEMID=sef.id;const c={yeni:s1.id,tarih:addDays(today(),3),tur:"gecici",denk:"evet",ucret:"hayir"},r=PROCS.santiye.kur(e,c);
   e.surecler.push({id:uid(),tur:"santiye",baslik:PROCS.santiye.baslik,baslangic:today(),cevaplar:c,ozet:r.ozet,adimlar:r.adimlar,acan:sef.ad});
   advance(e,1);
@@ -1168,7 +1215,23 @@ function factsFor(w,p,s){
   if(s.kod==="B4"||s.kod==="A3")f.push(["Görev",esc(w.is.gorev)]);
   return f;
 }
+function evrakCard(w,p,s){
+  const L=evrakList(w), E=w.evrak||{}, D=evrakDurum(w), k=key(w,p,s);
+  const rows=L.map(e=>{const r=E[e.k], st=r&&r.d;
+    const right=st==="tamam"?`teslim ${shortDate(r.tarih)}${r.kisi?" · "+esc(initials(r.kisi)):""}`:st==="na"?"gerekmiyor":e.ops?(e.k==="ehliyet"?"varsa":"gerekiyorsa"):`<span class="ev-miss">eksik</span>`;
+    return `<div class="ev ${st||""}${e.ops?" ops":""}"><button class="evb" data-act="evr" data-k="${k}" data-e="${e.k}" aria-pressed="${st==="tamam"}" aria-label="${esc(e.ad)}">${st==="tamam"?ic("check",14):""}</button>
+      <div class="evn">${esc(e.ad)}${e.not?`<small>${esc(e.not)}</small>`:""}</div>
+      <div class="evr">${right}${!st?` <button class="lnk mute" data-act="evrna" data-k="${k}" data-e="${e.k}">gerekmiyor</button>`:st==="na"?` <button class="lnk mute" data-act="evr" data-k="${k}" data-e="${e.k}">geri al</button>`:""}</div></div>`;}).join("");
+  return `<div class="focus">
+    <div class="lbl">${closedStatus(s)?"Tamamlandı":"İşe başlama"} · ${ROLES[stepOwner(s)]}</div>
+    <h2><span class="c">Evrak</span>İşe başlama evrakları</h2>
+    <div class="sub">${esc(fullName(w))} · ${D.done} / ${D.req} zorunlu belge tamam${D.eksik.length?` · eksik: ${D.eksik.map(e=>esc(e.ad)).join(", ")}`:""}</div>
+    <div class="evlist">${rows}</div>
+    ${p.kapandi||closedStatus(s)?"":`<div class="more">${D.eksik.length?`<button class="lnk mute" data-act="done" data-k="${k}">Eksiklerle birlikte tamamlandı say</button>`:""}</div>`}
+  </div>`;
+}
 function focusCard(w,p,s){
+  if(s.eylem==="evrak")return evrakCard(w,p,s);
   const u=me(), mine=isMine(u,s)&&(u.hepsi?stepOwner(s)===u.rol:true);
   const tooEarly=s.enGec&&daysLeft(s.enGec)>0;
   const k=key(w,p,s), form=UI.form===k;
@@ -1317,7 +1380,7 @@ function workerAll(w){
   return `<div class="box"><table class="t"><thead><tr><th style="width:70px">Belge</th><th>Adım</th><th style="width:170px">Sorumlu</th><th style="width:120px">Son gün</th><th style="width:230px">Durum</th></tr></thead><tbody>${rows}</tbody></table></div>`;
 }
 /* ---------------- Adım kartları (Fiori karoları) ---------------- */
-const TILE_WORD=[[/^SGK/,"SGK"],[/^Sözleşme türü/,"Karar"],[/sağlık muayenesi/i,"Sağlık"],[/^Avukat/,"Avukat"],[/bankadan ödenmesi/,"Ödeme"],[/^Kesinti/,"Kesinti"],[/^Kolluğa/,"Haber"],[/^İlk yardım/,"İlk yardım"],[/^Tehlike/,"Tehlike"],[/^Yeni şirkette/,"Devir"],[/^Özlük dosyası/,"Kapanış"],[/bitişi$/,"Bitiş"],[/talebi$/,"Talep"]];
+const TILE_WORD=[[/^İşe başlama evrak/,"Evrak"],[/^SGK/,"SGK"],[/^Sözleşme türü/,"Karar"],[/sağlık muayenesi/i,"Sağlık"],[/^Avukat/,"Avukat"],[/bankadan ödenmesi/,"Ödeme"],[/^Kesinti/,"Kesinti"],[/^Kolluğa/,"Haber"],[/^İlk yardım/,"İlk yardım"],[/^Tehlike/,"Tehlike"],[/^Yeni şirkette/,"Devir"],[/^Özlük dosyası/,"Kapanış"],[/bitişi$/,"Bitiş"],[/talebi$/,"Talep"]];
 function tileCode(s){
   if(s.kod)return s.kod;
   const b=s.baslik||"";const m=TILE_WORD.find(([r])=>r.test(b));
@@ -1333,6 +1396,7 @@ function tileHtml(w,p,s,selK){
   const due=d===null||st==="off"?"":`<div class="su due ${d<0?"late":d<=3?"soon":""}">${d<0?"süresi geçti · ":"son gün "}${shortDate(s.son)}</div>`;
   const stat=st==="done"?`${ic("check",14)}<span>${shortDate(s.tarih)}${s.kisi?" · "+esc(initials(s.kisi)):""}</span>`
     :st==="na"?`<span>gerekmedi</span>`
+    :s.eylem==="evrak"?(()=>{const D=evrakDurum(w);return `<span>${D.done} / ${D.req}</span>`;})()
     :st==="cur"?(early?`<span>${shortDate(s.enGec)} sonrası</span>`:`<span>Şimdi</span>`)
     :st==="lock"?`<span>sırası gelmedi</span>`:"";
   return `<button class="tile ${st}${early?" early":""}${skip?" skip":""}${k===selK?" sel":""}" data-act="tile" data-k="${k}" title="${esc(s.baslik)}">
@@ -1341,7 +1405,7 @@ function tileHtml(w,p,s,selK){
 }
 function tileDetail(w,p,s){
   const st=stepState(p,s), k=key(w,p,s);
-  if(!closedStatus(s)&&!p.kapandi)return focusCard(w,p,s);
+  if((!closedStatus(s)||s.eylem==="evrak")&&!p.kapandi)return focusCard(w,p,s);
   const lastDone=[...p.adimlar].filter(closedStatus).sort((a,b)=>(b.kayit||"").localeCompare(a.kayit||""))[0];
   const doc=s.kod&&DOCS[s.kod]?`<a class="btn" href="${docHref(w.sirket,s.kod)}" target="_blank" rel="noopener">${ic("print",16)} Belgeyi aç</a>`:"";
   let lbl,body;
@@ -1756,6 +1820,16 @@ function completeStep(k,durum,tarih,not){
   const miss=p.adimlar.filter(o=>o.g<s.g&&!closedStatus(o)&&!o.opsiyonel).length;
   toast(miss?`${s.kod?s.kod+" · ":""}${s.baslik} kaydedildi. Önceki ${miss} adım hâlâ tamamlanmadı.`:s.kapi?"Sahaya çıkış onaylandı. İşçi çalışmaya başlayabilir.":`${s.kod?s.kod+" · ":""}${s.baslik} kaydedildi.`,k);
 }
+function evrakSet(k,e,val){
+  const {w,p,s}=findByKey(k);if(!s)return;
+  w.evrak=w.evrak||{};const u=me(), cur=w.evrak[e];
+  if(val===null||(cur&&cur.d===val))delete w.evrak[e];
+  else w.evrak[e]={d:val,tarih:today(),kisi:u?u.ad:"",kisiId:u?u.id:"",kayit:new Date().toISOString()};
+  const D=evrakDurum(w);
+  if(!D.eksik.length&&!closedStatus(s)){stamp(s,"tamam");s.oto=true;checkProcClose(w,p);toast("Zorunlu evrakların hepsi tamam; adım tamamlandı.");}
+  else if(D.eksik.length&&s.oto&&closedStatus(s)){s.durum="bekliyor";s.tarih="";s.kisi="";s.kisiId="";s.kisiRol="";s.saat="";s.kayit="";s.oto=false;p.kapandi=null;}
+  save();render();
+}
 function undoStep(k){
   const {w,p,s}=findByKey(k);if(!s)return;
   if(p.adimlar.some(o=>o.id!==s.id&&closedStatus(o)&&(o.kayit||"")>(s.kayit||""))){toast("Bundan sonra işaretlenmiş adımlar var; önce onları geri alın.");return;}
@@ -1798,6 +1872,8 @@ document.addEventListener("click",e=>{
     case "qsel":ROUTE.sel=el.dataset.k;UI.form=null;render();break;
     case "mode":ROUTE.mode=el.dataset.m;render();break;
     case "tile":ROUTE.tile=el.dataset.k;UI.form=null;render();break;
+    case "evr":evrakSet(el.dataset.k,el.dataset.e,"tamam");break;
+    case "evrna":evrakSet(el.dataset.k,el.dataset.e,"na");break;
     case "tileclose":ROUTE.tile=null;UI.form=null;render();break;
     case "wsel":{const w=curWorker();const x=w&&(w.surecler||[]).flatMap(p=>p.adimlar.map(s=>({p,s}))).find(x=>x.s.id===el.dataset.s);ROUTE.mode="all";ROUTE.tile=x?key(w,x.p,x.s):null;UI.form=null;render();break;}
     case "done":completeStep(el.dataset.k,"tamam");break;

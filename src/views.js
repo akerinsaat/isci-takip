@@ -164,7 +164,23 @@ function factsFor(w,p,s){
   if(s.kod==="B4"||s.kod==="A3")f.push(["Görev",esc(w.is.gorev)]);
   return f;
 }
+function evrakCard(w,p,s){
+  const L=evrakList(w), E=w.evrak||{}, D=evrakDurum(w), k=key(w,p,s);
+  const rows=L.map(e=>{const r=E[e.k], st=r&&r.d;
+    const right=st==="tamam"?`teslim ${shortDate(r.tarih)}${r.kisi?" · "+esc(initials(r.kisi)):""}`:st==="na"?"gerekmiyor":e.ops?(e.k==="ehliyet"?"varsa":"gerekiyorsa"):`<span class="ev-miss">eksik</span>`;
+    return `<div class="ev ${st||""}${e.ops?" ops":""}"><button class="evb" data-act="evr" data-k="${k}" data-e="${e.k}" aria-pressed="${st==="tamam"}" aria-label="${esc(e.ad)}">${st==="tamam"?ic("check",14):""}</button>
+      <div class="evn">${esc(e.ad)}${e.not?`<small>${esc(e.not)}</small>`:""}</div>
+      <div class="evr">${right}${!st?` <button class="lnk mute" data-act="evrna" data-k="${k}" data-e="${e.k}">gerekmiyor</button>`:st==="na"?` <button class="lnk mute" data-act="evr" data-k="${k}" data-e="${e.k}">geri al</button>`:""}</div></div>`;}).join("");
+  return `<div class="focus">
+    <div class="lbl">${closedStatus(s)?"Tamamlandı":"İşe başlama"} · ${ROLES[stepOwner(s)]}</div>
+    <h2><span class="c">Evrak</span>İşe başlama evrakları</h2>
+    <div class="sub">${esc(fullName(w))} · ${D.done} / ${D.req} zorunlu belge tamam${D.eksik.length?` · eksik: ${D.eksik.map(e=>esc(e.ad)).join(", ")}`:""}</div>
+    <div class="evlist">${rows}</div>
+    ${p.kapandi||closedStatus(s)?"":`<div class="more">${D.eksik.length?`<button class="lnk mute" data-act="done" data-k="${k}">Eksiklerle birlikte tamamlandı say</button>`:""}</div>`}
+  </div>`;
+}
 function focusCard(w,p,s){
+  if(s.eylem==="evrak")return evrakCard(w,p,s);
   const u=me(), mine=isMine(u,s)&&(u.hepsi?stepOwner(s)===u.rol:true);
   const tooEarly=s.enGec&&daysLeft(s.enGec)>0;
   const k=key(w,p,s), form=UI.form===k;
@@ -313,7 +329,7 @@ function workerAll(w){
   return `<div class="box"><table class="t"><thead><tr><th style="width:70px">Belge</th><th>Adım</th><th style="width:170px">Sorumlu</th><th style="width:120px">Son gün</th><th style="width:230px">Durum</th></tr></thead><tbody>${rows}</tbody></table></div>`;
 }
 /* ---------------- Adım kartları (Fiori karoları) ---------------- */
-const TILE_WORD=[[/^SGK/,"SGK"],[/^Sözleşme türü/,"Karar"],[/sağlık muayenesi/i,"Sağlık"],[/^Avukat/,"Avukat"],[/bankadan ödenmesi/,"Ödeme"],[/^Kesinti/,"Kesinti"],[/^Kolluğa/,"Haber"],[/^İlk yardım/,"İlk yardım"],[/^Tehlike/,"Tehlike"],[/^Yeni şirkette/,"Devir"],[/^Özlük dosyası/,"Kapanış"],[/bitişi$/,"Bitiş"],[/talebi$/,"Talep"]];
+const TILE_WORD=[[/^İşe başlama evrak/,"Evrak"],[/^SGK/,"SGK"],[/^Sözleşme türü/,"Karar"],[/sağlık muayenesi/i,"Sağlık"],[/^Avukat/,"Avukat"],[/bankadan ödenmesi/,"Ödeme"],[/^Kesinti/,"Kesinti"],[/^Kolluğa/,"Haber"],[/^İlk yardım/,"İlk yardım"],[/^Tehlike/,"Tehlike"],[/^Yeni şirkette/,"Devir"],[/^Özlük dosyası/,"Kapanış"],[/bitişi$/,"Bitiş"],[/talebi$/,"Talep"]];
 function tileCode(s){
   if(s.kod)return s.kod;
   const b=s.baslik||"";const m=TILE_WORD.find(([r])=>r.test(b));
@@ -329,6 +345,7 @@ function tileHtml(w,p,s,selK){
   const due=d===null||st==="off"?"":`<div class="su due ${d<0?"late":d<=3?"soon":""}">${d<0?"süresi geçti · ":"son gün "}${shortDate(s.son)}</div>`;
   const stat=st==="done"?`${ic("check",14)}<span>${shortDate(s.tarih)}${s.kisi?" · "+esc(initials(s.kisi)):""}</span>`
     :st==="na"?`<span>gerekmedi</span>`
+    :s.eylem==="evrak"?(()=>{const D=evrakDurum(w);return `<span>${D.done} / ${D.req}</span>`;})()
     :st==="cur"?(early?`<span>${shortDate(s.enGec)} sonrası</span>`:`<span>Şimdi</span>`)
     :st==="lock"?`<span>sırası gelmedi</span>`:"";
   return `<button class="tile ${st}${early?" early":""}${skip?" skip":""}${k===selK?" sel":""}" data-act="tile" data-k="${k}" title="${esc(s.baslik)}">
@@ -337,7 +354,7 @@ function tileHtml(w,p,s,selK){
 }
 function tileDetail(w,p,s){
   const st=stepState(p,s), k=key(w,p,s);
-  if(!closedStatus(s)&&!p.kapandi)return focusCard(w,p,s);
+  if((!closedStatus(s)||s.eylem==="evrak")&&!p.kapandi)return focusCard(w,p,s);
   const lastDone=[...p.adimlar].filter(closedStatus).sort((a,b)=>(b.kayit||"").localeCompare(a.kayit||""))[0];
   const doc=s.kod&&DOCS[s.kod]?`<a class="btn" href="${docHref(w.sirket,s.kod)}" target="_blank" rel="noopener">${ic("print",16)} Belgeyi aç</a>`:"";
   let lbl,body;

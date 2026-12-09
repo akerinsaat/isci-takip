@@ -21,11 +21,15 @@ function seedDemo(){
   /* sıradaki adımları sorumlusunun adıyla tamamla */
   const advance=(w,n,day)=>{let k=0;
     while(k<n){const o=openSteps(w).filter(x=>!x.s.enGec)[0];if(!o)break;
-      MEMID=owner[stepOwner(o.s)].id;stamp(o.s,"tamam",day||today(),"");checkProcClose(w,o.p);k++;}};
-  const a=W("Ahmet","Yılmaz","28461937550","Betonarme kalıpçısı",s1,addDays(today(),1),"A2","1",38000);advance(a,6);
-  const h=W("Hasan","Demir","31957284694","İş makinesi / vinç operatörü",s1,addDays(today(),-20),"A1","",52000);advance(h,19,addDays(today(),-21));
+      MEMID=owner[stepOwner(o.s)].id;
+      if(o.s.eylem==="evrak"){w.evrak={};evrakList(w).filter(e=>!e.ops).forEach(e=>{w.evrak[e.k]={d:e.k==="kan"?"na":"tamam",tarih:day||today(),kisi:owner.ozluk.ad,kisiId:owner.ozluk.id,kayit:new Date().toISOString()};});}
+      stamp(o.s,"tamam",day||today(),"");checkProcClose(w,o.p);k++;}};
+  const a=W("Ahmet","Yılmaz","28461937550","Betonarme kalıpçısı",s1,addDays(today(),1),"A2","1",38000);advance(a,7);
+  /* örnek: iki evrak sonradan eksik çıktı */
+  delete a.evrak.diploma;delete a.evrak.saglik;{const ev=a.surecler[0].adimlar.find(s=>s.eylem==="evrak");Object.assign(ev,{durum:"bekliyor",tarih:"",kisi:"",kisiId:"",kisiRol:"",saat:"",kayit:""});}
+  const h=W("Hasan","Demir","31957284694","İş makinesi / vinç operatörü",s1,addDays(today(),-20),"A1","",52000);advance(h,20,addDays(today(),-21));
   const m=W("Mehmet","Kaya","40281736540","Formen / ekip başı",s2,addDays(today(),2),"A2","2",45000);
-  const e=W("Emre","Çelik","51739204832","Betonarme demircisi",s2,addDays(today(),-60),"A1","",40000);advance(e,30,addDays(today(),-61));
+  const e=W("Emre","Çelik","51739204832","Betonarme demircisi",s2,addDays(today(),-60),"A1","",40000);advance(e,31,addDays(today(),-61));
   MEMID=sef.id;const c={yeni:s1.id,tarih:addDays(today(),3),tur:"gecici",denk:"evet",ucret:"hayir"},r=PROCS.santiye.kur(e,c);
   e.surecler.push({id:uid(),tur:"santiye",baslik:PROCS.santiye.baslik,baslangic:today(),cevaplar:c,ozet:r.ozet,adimlar:r.adimlar,acan:sef.ad});
   advance(e,1);
