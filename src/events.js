@@ -15,7 +15,7 @@ function completeStep(k,durum,tarih,not){
   if(ROUTE.v==="worker")ROUTE.tile=null;
   render();
   const miss=p.adimlar.filter(o=>o.g<s.g&&!closedStatus(o)&&!o.opsiyonel).length;
-  toast(miss?`${s.kod?s.kod+" · ":""}${s.baslik} kaydedildi. Önceki ${miss} adım hâlâ tamamlanmadı.`:s.kapi?"Sahaya çıkış onaylandı. İşçi çalışmaya başlayabilir.":`${s.kod?s.kod+" · ":""}${s.baslik} kaydedildi.`,k);
+  toast(miss?`${s.kod?s.kod+" · ":""}${s.baslik} kaydedildi. Önceki ${miss} adım hâlâ tamamlanmadı.`:s.kapi?"İşbaşı onaylandı. İşçi çalışmaya başlayabilir.":`${s.kod?s.kod+" · ":""}${s.baslik} kaydedildi.`,k);
 }
 function evrakSet(k,e,val){
   const {w,p,s}=findByKey(k);if(!s)return;
@@ -99,6 +99,7 @@ document.addEventListener("click",e=>{
     case "pmopt":PM.c[el.dataset.q]=el.dataset.v;drawProcModal();break;
     case "pmstart":startProc();break;
     case "print":printWorker();break;
+    case "dl":runExport(el.dataset.x);break;
     case "editw":openEdit();break;
     case "saveedit":saveEdit();break;
     case "delw":{const w=curWorker();

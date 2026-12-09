@@ -349,6 +349,8 @@ body[data-co="akagac"] .toast button{color:#e0b789}
   table.p .m{font-family:var(--mono);font-size:8pt}
   .p-imza{display:grid;grid-template-columns:1fr 1fr;gap:34pt;margin-top:30pt;font-size:8.5pt}
   .p-imza div{border-top:.6pt solid #000;padding-top:4pt}
+  .p-cb{display:inline-block;width:7pt;height:7pt;border:.7pt solid #000;vertical-align:-1pt}.p-cb.on{background:#000;box-shadow:inset 0 0 0 4pt #000;-webkit-print-color-adjust:exact;print-color-adjust:exact}
+  .p-say{margin-top:6pt;font:7.5pt var(--mono);color:#333}
   .p-alt{margin-top:18pt;font:7.5pt var(--mono);color:#333;border-top:.4pt solid #999;padding-top:5pt}
 }
 @media (max-width:1100px){
@@ -540,3 +542,13 @@ button.chip:hover{border-color:#d9b98a}
 table.t th{background:#fafbfb;font-weight:600;color:var(--mute)}
 .focus h2 .c{background:var(--acc-soft);color:var(--acc-ink);border-radius:6px}
 nav.side .sy.demo{background:#d49a2a}nav.side .sy.ok{background:#2f8f5b}nav.side .sy.err{background:var(--late)}
+
+/* İndirme menüsü */
+.dlw{position:relative;display:inline-flex}
+.menu.dlm{top:38px;left:auto;right:0;min-width:250px}
+.menu.dlm button{gap:10px;padding:8px 10px;font-size:13.5px}
+.menu.dlm .ft{font:600 10px/1 var(--mono);letter-spacing:.04em;padding:4px 5px;border-radius:3px;width:38px;text-align:center;flex:none;border:1px solid var(--line);color:var(--mute)}
+.menu.dlm .ft.x{color:#1d6b3a;border-color:#b9d8c4;background:#f1f8f3}
+.menu.dlm .ft.p{color:#9b2c1f;border-color:#e6c1bb;background:#fbf3f2}
+.dlw.sm{margin-left:8px;vertical-align:middle}.dlw.sm .btn{height:28px;width:28px;color:var(--mute)}
+.boxhead .r{display:flex;align-items:center}

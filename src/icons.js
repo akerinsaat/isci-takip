@@ -2,3 +2,4 @@ const ICONS={"inbox": "<path d=\"M3 13h4l2 3h6l2-3h4M5 5h14l2 8v6H3v-6z\"/>", "u
 
 ICONS.x="<path d=\"M6 6l12 12M18 6L6 18\"/>";ICONS.alert="<path d=\"M12 3.5l9.5 16.5h-19z\"/><path d=\"M12 10v4.5M12 17.2v.3\"/>";
 ICONS.edit="<path d=\"M4 20h4L19 9l-4-4L4 16z\"/>";
+ICONS.down="<path d=\"M12 4v11M7 10.5l5 5 5-5M5 20h14\"/>";

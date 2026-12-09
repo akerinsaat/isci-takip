@@ -4,7 +4,7 @@ Aker İnşaat, Akeroğlu İnşaat ve Akağaç İnşaat için işçi özlük ve i
 
 ## Ne yapar
 
-- Açılışta kullanıcı adını seçer; görevine (özlük, muhasebe, şantiye şefi, İSG, müdür, avukat) düşen adımlar "Bana düşenler" ekranına gelir.
+- Açılışta kullanıcı adını seçer; görevine (özlük, muhasebe, şantiye şefi, İSG, müdür, avukat) düşen adımlar "İşlerim" listesine gelir. İşçi listesi, eksik evrak listesi, takvim, bekleyen işler ve işçinin işlem kaydı Excel (.xlsx) veya PDF olarak indirilebilir.
 - Yeni işçi kaydında sözleşme türü (A1 / A2) cevaplara göre seçilir ve işçi belge setindeki adımlar sırayla kurulur. Sahaya çıkış onayı (B1), önceki adımlar bitmeden açılmaz.
 - Her işlem yapan kişinin adı, görevi, tarih ve saatiyle kaydedilir; son işlem geri alınabilir.
 - Diğer süreçler: şantiye değişikliği, grup içi şirket değişikliği, yurt dışı görevlendirme, iş kazası, çalışmaktan kaçınma, disiplin, ayrılış.
