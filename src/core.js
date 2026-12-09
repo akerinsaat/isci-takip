@@ -91,6 +91,14 @@ function validateDB(d){
 }
 function migrate(d){
   (d.isciler||[]).forEach(w=>{w.kararlar=w.kararlar||{sozlesme:"A1"};w.surecler=w.surecler||[];w.evrak=w.evrak||{};});
+  /* zorunlu evrak listesi daralınca eksiği kalmayan evrak adımı kapanır; damga son teslim alan kişinindir */
+  (d.isciler||[]).forEach(w=>(w.surecler||[]).forEach(p=>(p.adimlar||[]).forEach(s=>{
+    if(s.eylem!=="evrak"||s.durum==="tamam"||s.durum==="na"||!w.is)return;
+    const E=w.evrak||{};if(evrakDurum(w).eksik.length)return;
+    const son=evrakList(w).filter(e=>!e.ops).map(e=>E[e.k]).sort((a,b)=>(b.kayit||"").localeCompare(a.kayit||""))[0];
+    if(!son||!son.kisi)return;
+    Object.assign(s,{durum:"tamam",tarih:son.tarih||"",kisi:son.kisi,kisiId:son.kisiId||"",kisiRol:"",saat:"",kayit:son.kayit||"",oto:true});
+  })));
   /* v2'deki tek "uygulayan yetkili" kaydı, yönetici yetkili ilk kullanıcıya dönüşür */
   if(!d.kullanicilar.length&&d.ayar.yetkili){
     d.kullanicilar.push({id:uid(),ad:d.ayar.yetkili,unvan:d.ayar.unvan||"",rol:"mudur",sirketler:["aker","akeroglu","akagac"],hepsi:true,yonetici:true});
@@ -110,6 +118,7 @@ const SKEY="akerGrubuIsciTakip.oturum";
 let MEMID=null;
 function me(){if(SERVER&&window.SUNUCU_KULLANICI)return DB.kullanicilar.find(u=>u.id===window.SUNUCU_KULLANICI)||null;let id=MEMID;if(!id){try{id=sessionStorage.getItem(SKEY);}catch(e){}}return DB.kullanicilar.find(u=>u.id===id)||null;}
 function setMe(id){MEMID=id||null;try{if(id)sessionStorage.setItem(SKEY,id);else sessionStorage.removeItem(SKEY);}catch(e){}}
+function shortName(ad){const a=(ad||"").trim().split(/\s+/).filter(Boolean);return a.length<2?(a[0]||""):a[0][0].toLocaleUpperCase("tr")+". "+a[a.length-1];}
 function initials(ad){return (ad||"").trim().split(/\s+/).filter(Boolean).slice(0,2).map(x=>x[0]).join("").toLocaleUpperCase("tr");}
 function userCos(u){return (u&&u.sirketler&&u.sirketler.length?u.sirketler:Object.keys(COMPANIES)).filter(k=>COMPANIES[k]);}
 function stepOwner(s){return ROLE_OWNER[s.kim]||s.kim;}

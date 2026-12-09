@@ -126,6 +126,13 @@ document.addEventListener("click",e=>{
     case "tileclose":ROUTE.tile=null;UI.form=null;render();break;
     case "wsel":{const w=curWorker();const x=w&&(w.surecler||[]).flatMap(p=>p.adimlar.map(s=>({p,s}))).find(x=>x.s.id===el.dataset.s);ROUTE.mode="all";ROUTE.tile=x?key(w,x.p,x.s):null;UI.form=null;render();break;}
     case "done":completeStep(el.dataset.k,"tamam");break;
+    case "bulkopen":bulkModal();break;
+    case "wsort":{const k=el.dataset.s,o=UI.wsort||{k:"ad",d:1};UI.wsort={k,d:o.k===k?-o.d:1};render();break;}
+    case "wsfclear":UI.wsf={};render();break;
+    case "qfclear":UI.qf={st:"",ad:"",late:false};render();break;
+    case "bulkok":{const t=$("#bkDate").value||today(),n=$("#bkNote").value.trim();if(t>today()){toast("İleri tarihli kayıt yapılamaz.");break;}
+      let ok=0,sk=0;document.querySelectorAll("[data-bk]:checked").forEach(cb=>{const {w,p,s}=findByKey(cb.dataset.bk);if(!s||s.eylem||closedStatus(s)||(s.enGec&&t<s.enGec)||(s.kapi&&prevOpen(p,s).length)){sk++;return;}stamp(s,"tamam",t,n);checkProcClose(w,p);ok++;});
+      save();closeModal();ROUTE.sel=null;render();toast(`${ok} işçide kaydedildi.${sk?` ${sk} kayıt atlandı (süresi gelmemiş veya işbaşı onayı).`:""}`);break;}
     case "evrakeksik":{const k=el.dataset.k,{w}=findByKey(k);const D=evrakDurum(w);
       ask("Eksik evrakla kapat",`Şu zorunlu belgeler henüz teslim alınmadı: ${D.eksik.map(e=>e.ad).join(", ")}. Adım yine de kapatılsın mı? Eksikler işçinin dosyasında görünmeye devam eder.`,"Kapat",()=>completeStep(k,"tamam",today(),"Eksik evrakla kapatıldı: "+D.eksik.map(e=>e.ad).join(", ")));break;}
     case "formopen":UI.form=el.dataset.k;render();{const n=$("#fNote");if(n)n.focus();}break;
@@ -212,14 +219,17 @@ document.addEventListener("click",e=>{
     case "closemodal":case "veil":ASK=null;closeModal();break;
   }
 });
-document.addEventListener("change",e=>{if(e.target.matches("[data-restore]"))readFile(e.target);});
+document.addEventListener("change",e=>{if(e.target.matches("[data-restore]"))readFile(e.target);
+  if(e.target.dataset.qf){const f=e.target.dataset.qf;UI.qf=UI.qf||{};UI.qf[f]=f==="late"?e.target.checked:e.target.value;ROUTE.sel=null;render();}
+  if(e.target.dataset.wsf){UI.wsf=UI.wsf||{};UI.wsf[e.target.dataset.wsf]=e.target.value;render();}});
 document.addEventListener("input",e=>{
   if(e.target.dataset.input==="wfilter"){UI.wq=e.target.value;const q=UI.wq.trim().toLocaleLowerCase("tr");document.querySelectorAll(".wit").forEach(b=>b.classList.toggle("hidden",!!q&&!b.dataset.n.includes(q)));return;}
+  if(e.target.dataset.input==="wlfilter"){const q=e.target.value.trim().toLocaleLowerCase("tr");document.querySelectorAll("tr[data-n]").forEach(r=>r.classList.toggle("hidden",!!q&&!r.dataset.n.includes(q)));return;}
   if(e.target.dataset.input!=="search")return;
   const q=e.target.value.trim().toLocaleLowerCase("tr"), box=$("#sres");
   if(!q){box.innerHTML="";return;}
   const cos=userCos(me());
-  const hits=DB.isciler.filter(w=>cos.includes(w.sirket)&&(fullName(w).toLocaleLowerCase("tr").includes(q)||w.kimlik.tc.includes(q))).slice(0,8);
+  const hits=DB.isciler.filter(w=>cos.includes(w.sirket)&&(fullName(w).toLocaleLowerCase("tr").includes(q)||w.kimlik.tc.includes(q))).slice(0,15);
   box.innerHTML=`<div class="sres">${hits.length?hits.map(w=>`<button data-act="open" data-id="${w.id}"><b style="font-weight:600">${esc(fullName(w))}</b><small>${esc(w.is.gorev)} · ${COMPANIES[w.sirket].ad}${w.durum!=="aktif"?" · ayrıldı":""}</small></button>`).join(""):`<div class="none">Eşleşen işçi yok.</div>`}</div>`;
 });
 document.addEventListener("keydown",e=>{

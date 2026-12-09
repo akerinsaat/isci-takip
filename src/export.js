@@ -68,7 +68,8 @@ function downloadXlsx(t,name){saveBlob(xlsxBlob(t),fileStem(name)+".xlsx");}
 function printDoc(html,name,landscape){
   $("#printArea").innerHTML=html;
   let st=$("#pageOri");if(!st){st=document.createElement("style");st.id="pageOri";document.head.appendChild(st);}
-  st.textContent=`@media print{@page{size:A4 ${landscape?"landscape":"portrait"};margin:${landscape?"12mm 12mm":"16mm 15mm"}}}`;
+  const nm=String(fileStem(name)).replace(/["\\]/g,"");
+  st.textContent=`@media print{@page{size:A4 ${landscape?"landscape":"portrait"};margin:${landscape?"12mm 12mm 14mm":"16mm 15mm 18mm"};@bottom-left{content:"${nm}";font:7.5pt Arial,sans-serif;color:#555}@bottom-right{content:"Sayfa " counter(page) " / " counter(pages);font:7.5pt Arial,sans-serif;color:#555}}}`;
   const old=document.title;document.title=fileStem(name);
   const back=()=>{document.title=old;window.removeEventListener("afterprint",back);};
   window.addEventListener("afterprint",back);
@@ -80,7 +81,7 @@ function pdfTable(t,name,landscape){
   printDoc(`<div class="p-kafa"><div>${logo(t.co||curCo(),"baski")}</div><div class="t">${esc(t.title)}<small>${esc(t.sub||"")}${t.sub?" · ":""}${esc(me().ad)} · ${tr(today())}</small></div></div>
     <div class="p-unvan">${co.unvan}</div>
     ${t.rows.length?`<table class="p"><thead><tr>${t.cols.map(c=>`<th${c.pw?` style="width:${c.pw}"`:""}>${esc(c.h)}</th>`).join("")}</tr></thead>
-    <tbody>${t.rows.map(r=>`<tr>${r.map((v,i)=>`<td${t.cols[i].m?' class="m"':""}>${esc(v==null?"":v)}</td>`).join("")}</tr>`).join("")}</tbody></table>`:`<p>${esc(t.empty||"Kayıt yok.")}</p>`}
+    <tbody>${t.rows.map(r=>`<tr>${r.map((v,i)=>{const c=t.cols[i];return `<td class="${c.m?"m":""}${c.nw?" nw":""}">${c.mask?maskTc(v||""):esc(v==null?"":v)}</td>`;}).join("")}</tr>`).join("")}</tbody></table>`:`<p>${esc(t.empty||"Kayıt yok.")}</p>`}
     <div class="p-say">${t.rows.length} kayıt</div>
     <div class="p-alt">${co.eposta}</div>`,name,landscape);
 }
@@ -91,7 +92,7 @@ function tblWorkers(){
   const co=curCo(), f=ROUTE.f||"aktif";
   const list=DB.isciler.filter(w=>w.sirket===co&&(f==="all"||(f==="aktif"?w.durum==="aktif":w.durum!=="aktif"))).sort((a,b)=>fullName(a).localeCompare(fullName(b),"tr"));
   return {sheet:"Personel",title:`Personel listesi · ${COMPANIES[co].ad}`,sub:f==="aktif"?"Çalışanlar":f==="gone"?"Ayrılanlar":"Tümü",
-    cols:[{h:"Adı soyadı",w:24,pw:"34mm"},{h:"T.C. kimlik no",w:15,m:1},{h:"Görev",w:18},{h:"Şantiye",w:20},{h:"Sözleşme",w:10,m:1},{h:"İlk çalışma",w:12,m:1},{h:"Telefon",w:15,m:1,pw:"25mm"},{h:"Durum",w:26},{h:"İşe giriş",w:11,m:1},{h:"Eksik evrak",w:30}],
+    cols:[{h:"Adı soyadı",w:24,pw:"34mm"},{h:"T.C. kimlik no",w:15,m:1,mask:1},{h:"Görev",w:18},{h:"Şantiye",w:20},{h:"Sözleşme",w:10,m:1},{h:"İlk çalışma",w:12,m:1},{h:"Telefon",w:15,m:1,nw:1,pw:"27mm"},{h:"Durum",w:26},{h:"İşe giriş",w:11,m:1},{h:"Eksik evrak",w:30}],
     rows:list.map(w=>{const g=(w.surecler||[]).find(p=>p.tur==="giris"),pr=g?procProgress(g):{d:0,t:0},D=evrakDurum(w),h=headline(w);
       return [fullName(w),w.kimlik.tc||"",w.is.gorev||"",santiyeAdi(co,w.is.santiye),w.kararlar.sozlesme||"",tr(w.is.baslama)||"",w.kimlik.telefon||"",h.t+(h.s?" · "+h.s:""),pr.t?`${pr.d}/${pr.t}`:"",D.eksik.map(e=>e.ad).join(", ")];})};
 }
@@ -100,7 +101,7 @@ function tblEvrak(){
   DB.isciler.filter(w=>w.sirket===co&&w.durum==="aktif").sort((a,b)=>fullName(a).localeCompare(fullName(b),"tr")).forEach(w=>{
     evrakDurum(w).eksik.forEach(e=>rows.push([fullName(w),santiyeAdi(co,w.is.santiye),e.ad,w.kimlik.telefon||""]));});
   return {sheet:"Eksik evrak",title:`Eksik evrak listesi · ${COMPANIES[co].ad}`,sub:"Çalışanlardan istenecek belgeler",empty:"Eksik evrak yok.",
-    cols:[{h:"Adı soyadı",w:24,pw:"45mm"},{h:"Şantiye",w:22,pw:"40mm"},{h:"Eksik belge",w:36},{h:"Telefon",w:15,m:1,pw:"30mm"}],rows};
+    cols:[{h:"Adı soyadı",w:24,pw:"45mm"},{h:"Şantiye",w:22,pw:"40mm"},{h:"Eksik belge",w:36},{h:"Telefon",w:15,m:1,nw:1,pw:"30mm"}],rows};
 }
 function tblDue(){
   const co=curCo();
