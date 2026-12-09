@@ -86,12 +86,12 @@ const today=()=>iso(new Date());
 function iso(d){const z=n=>String(n).padStart(2,"0");return d.getFullYear()+"-"+z(d.getMonth()+1)+"-"+z(d.getDate());}
 function parse(s){if(!s)return null;const [y,m,d]=s.split("-").map(Number);return new Date(y,m-1,d);}
 function tr(s){if(!s)return "—";const [y,m,d]=s.split("-");return d+"."+m+"."+y;}
-function addDays(s,n){const d=parse(s);d.setDate(d.getDate()+n);return iso(d);}
-function addMonths(s,n){const d=parse(s);const day=d.getDate();d.setMonth(d.getMonth()+n);if(d.getDate()<day)d.setDate(0);return iso(d);}
-function addWorkdays(s,n){const d=parse(s);let k=0;while(k<n){d.setDate(d.getDate()+1);const w=d.getDay();if(w!==0&&w!==6)k++;}return iso(d);}
+function addDays(s,n){if(!s)return "";const d=parse(s);d.setDate(d.getDate()+n);return iso(d);}
+function addMonths(s,n){if(!s)return "";const d=parse(s);const day=d.getDate();d.setMonth(d.getMonth()+n);if(d.getDate()<day)d.setDate(0);return iso(d);}
+function addWorkdays(s,n){if(!s)return "";const d=parse(s);let k=0;while(k<n){d.setDate(d.getDate()+1);const w=d.getDay();if(w!==0&&w!==6)k++;}return iso(d);}
 function daysLeft(s){return Math.round((parse(s)-parse(today()))/864e5);}
 function trUpper(s){return (s||"").replace(/i/g,"İ").replace(/ı/g,"I").toUpperCase();}
-function fullName(w){return (w.kimlik.ad||"")+" "+trUpper(w.kimlik.soyad||"");}
+function fullName(w){const n=((w.kimlik.ad||"")+" "+trUpper(w.kimlik.soyad||"")).trim();return n||"Adı girilmemiş işçi";}
 function maskTc(t){return t&&t.length===11?t.slice(0,3)+"•••••"+t.slice(8):(t||"—");}
 function tcValid(t){
   if(!/^[1-9][0-9]{10}$/.test(t))return false;
@@ -138,7 +138,9 @@ function iseGirisSureci(w){
   const fs=fazlaSaat(w.is.ucretTuru==="aylik"?w.is.ucret:0);
   const st=[];
   st.push(S({g:1,stage:1,kod:"",baslik:"Sözleşme türü kararı",kim:"mudur",
-    ne:`Karar: <b>${sz} ${DOCS[sz]}</b>. ${esc(k.gerekce||"")}`,imza:"",durum:"tamam",tarih:w.olusturma,kisi:w.kaydeden,kisiId:w.kaydedenId||"",kisiRol:(DB.kullanicilar.find(u=>u.id===w.kaydedenId)||{}).rol||"",saat:nowHM(),kayit:new Date().toISOString()}));
+    ...(k.kararYok
+      ?{ne:"Sözleşme türü kayıt sırasında kararlaştırılmadı; adımlar geçici olarak A1’e göre kuruldu. Proje sözleşmesi (A2) gerekiyorsa işçinin Bilgiler bölümünden sözleşme türünü değiştirin. Karar verilince bu adımı tamamlayın.",imza:""}
+      :{ne:`Karar: <b>${sz} ${DOCS[sz]}</b>. ${esc(k.gerekce||"")}`,imza:"",durum:"tamam",tarih:w.olusturma,kisi:w.kaydeden,kisiId:w.kaydedenId||"",kisiRol:(DB.kullanicilar.find(u=>u.id===w.kaydedenId)||{}).rol||"",saat:nowHM(),kayit:new Date().toISOString()})}));
   st.push(S({g:2,stage:1,kod:sz,baslik:DOCS[sz],kim:"ozluk",
     ne:(sz==="A1"
       ?"Sürekli kadro sözleşmesi. Türkiye içindeki bütün şantiyelere görevlendirme bu sözleşmeyle önceden kabul edilmiş olur; ayrıca onay alınmaz."
@@ -195,7 +197,7 @@ function iseGirisSureci(w){
   st.push(S({g:15,stage:3,kod:"B3",baslik:DOCS.B3,kim:"isg",ne:"Temel İSG eğitiminin tamamlanması takip edilir.",imza:"İşçi ve eğitici.",son:addMonths(bas,3),sonNot:"işe başlamadan itibaren 3 ay"}));
   st.push(S({g:15,stage:3,kod:"F4",baslik:"İlk ay puantajı ve ücret pusulası",kim:"sef",
     ne:"İlk ayın puantajı ve ücret hesap pusulası işçiye imzalatılır; ücret banka hesabına yatırılır ve dekont dosyaya eklenir. Bundan sonra her ay tekrarlanır.",imza:"İşçi.",son:addMonths(bas,1),sonNot:"ilk ay sonu"}));
-  return {id:uid(),tur:"giris",baslik:"İşe giriş",baslangic:w.olusturma,adimlar:st,ozet:`${sz} · ${w.is.gorev}`};
+  return {id:uid(),tur:"giris",baslik:"İşe giriş",baslangic:w.olusturma,adimlar:st,ozet:[sz,w.is.gorev].filter(Boolean).join(" · ")};
 }
 
 /* --- diğer süreçler --------------------------------------------------- */
@@ -316,7 +318,57 @@ const PROCS = {
       return {ozet:`${ad} · ${tr(son)}`,adimlar:st};
     }}
 };
-function santiyeAdi(co,id){const s=(DB.santiyeler[co]||[]).find(x=>x.id===id);return s?s.ad:(id||"—");}
+function santiyeAdi(co,id){const s=(DB.santiyeler[co]||[]).find(x=>x.id===id);return s?s.ad:(id||"Şantiye seçilmedi");}
+
+/* ======================================================================
+   EKSİK VE HATALI BİLGİ
+   Hiçbir bilgi kaydı engellemez; eksik ve hatalı olanlar uyarı olarak
+   gösterilir ve işçinin dosyasında tamamlanana kadar listelenir.
+   ====================================================================== */
+function checkWorker(K,I,C,co,selfId){
+  const E={};
+  if(!(K.ad||"").trim())E.ad="Adı girilmedi.";
+  if(!(K.soyad||"").trim())E.soyad="Soyadı girilmedi.";
+  if(!(K.tc||"").trim())E.tc="T.C. kimlik numarası girilmedi.";
+  else if(!tcValid(K.tc))E.tc="Bu T.C. kimlik numarası doğrulanamadı; rakamları kontrol edin.";
+  else if(DB.isciler.some(w=>w.id!==selfId&&w.sirket===co&&w.durum==="aktif"&&w.kimlik.tc===K.tc))E.tc="Bu T.C. numarasıyla aktif bir kayıt daha var.";
+  if(!(K.telefon||"").trim())E.telefon="Telefon girilmedi.";
+  if(!(K.adres||"").trim())E.adres="Yerleşim yeri adresi girilmedi.";
+  if(!(K.iban||"").trim())E.iban="IBAN girilmedi. Ücret yalnız bankadan ödeneceği için ilk ödemeden önce tamamlanmalı.";
+  else if(!ibanValid(K.iban))E.iban="Bu IBAN doğrulanamadı; rakamları kontrol edin.";
+  if(!I.gorev)E.gorev="Görev seçilmedi.";
+  else if(I.gorev==="Diğer"&&I.gorevDiger!==undefined&&!(I.gorevDiger||"").trim())E.gorevDiger="Görevin adı yazılmadı.";
+  if(!I.santiye)E.santiye="Şantiye seçilmedi.";
+  if(!I.baslama)E.baslama="İlk çalışma günü girilmedi; son günler hesaplanamaz.";
+  if(!(Number(String(I.ucret||"").replace(",","."))>0))E.ucret="Brüt ücret girilmedi.";
+  if(C&&!C.sozlesme){if(!C.cekirdek)E.cekirdek="Sözleşme türü kararlaştırılmadı; adımlar geçici olarak A1’e göre kurulur.";
+    else if(C.cekirdek==="hayir"&&!C.projeSirasi)E.projeSirasi="Kaçıncı proje olduğu seçilmedi; adımlar geçici olarak A1’e göre kurulur.";}
+  if(C&&C.kararYok)E.cekirdek="Sözleşme türü kararlaştırılmadı.";
+  return E;
+}
+const FIELD_NAMES={ad:"Adı",soyad:"Soyadı",tc:"T.C. kimlik no",telefon:"Telefon",adres:"Adres",iban:"IBAN",gorev:"Görev",gorevDiger:"Görev adı",santiye:"Şantiye",baslama:"İlk çalışma günü",ucret:"Ücret",cekirdek:"Sözleşme türü",projeSirasi:"Sözleşme türü"};
+function missingInfo(w){
+  const E=checkWorker(w.kimlik,w.is,w.kararlar,w.sirket,w.id);
+  const g=(w.surecler||[]).find(p=>p.tur==="giris");
+  if(E.cekirdek&&g&&g.adimlar[0]&&closedStatus(g.adimlar[0]))delete E.cekirdek;
+  return Object.keys(E).map(k=>({k,ad:FIELD_NAMES[k],m:E[k]})).filter((x,i,a)=>a.findIndex(y=>y.ad===x.ad)===i);
+}
+/* bilgiler sonradan tamamlanınca açık adımların metni ve son günleri yenilenir */
+function syncGiris(w){
+  const p=(w.surecler||[]).find(x=>x.tur==="giris");if(!p)return;
+  const t=iseGirisSureci(w).adimlar;
+  const key=s=>(s.g===2&&(s.kod==="A1"||s.kod==="A2"))?"SOZ":(s.kod||s.baslik);
+  p.adimlar.forEach(s=>{
+    if(closedStatus(s))return;
+    const n=t.find(x=>key(x)===key(s)&&x.g===s.g);if(!n)return;
+    if(s.g===1){const sz=w.kararlar.sozlesme;s.ne=`Sözleşme türü şu an <b>${sz} ${DOCS[sz]}</b> olarak kayıtlı. Karar doğruysa bu adımı tamamlayın; değilse işçinin bilgilerinden değiştirin.`;return;}
+    s.kod=n.kod;s.baslik=n.baslik;s.ne=n.ne;s.son=n.son;s.sonNot=n.sonNot;
+  });
+  /* görev değişince eklenmesi gereken adımlar (ör. operatör yetki belgesi) */
+  t.forEach(n=>{if(!p.adimlar.some(s=>key(s)===key(n))){p.adimlar.push(n);}});
+  p.adimlar.sort((a,b)=>a.g-b.g);
+  p.ozet=[w.kararlar.sozlesme,w.is.gorev].filter(Boolean).join(" · ");
+}
 function santiyeObj(co,id){return (DB.santiyeler[co]||[]).find(x=>x.id===id);}
 
 /* ======================================================================
