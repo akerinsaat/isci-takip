@@ -443,6 +443,7 @@ const ICONS={"inbox": "<path d=\"M3 13h4l2 3h6l2-3h4M5 5h14l2 8v6H3v-6z\"/>", "u
 
 ICONS.x="<path d=\"M6 6l12 12M18 6L6 18\"/>";ICONS.alert="<path d=\"M12 3.5l9.5 16.5h-19z\"/><path d=\"M12 10v4.5M12 17.2v.3\"/>";
 
+const SERVER=!!window.SUNUCU;
 
 "use strict";
 /* ======================================================================
@@ -520,7 +521,7 @@ const ROLE_OWNER = {isci:"ozluk"};
 const KEY = "akerGrubuIsciTakip.v1";
 let DB = load();
 function blank(){return {rev:0,silinen:[],ayar:{asgari:"",klasor:"İşçi Belge Seti"},kullanicilar:[],santiyeler:{aker:[],akeroglu:[],akagac:[]},isciler:[],aktif:"aker"};}
-function load(){try{const d=JSON.parse(localStorage.getItem(KEY));if(d&&d.isciler)return migrate(Object.assign(blank(),d));}catch(e){}return blank();}
+function load(){if(SERVER)return blank();try{const d=JSON.parse(localStorage.getItem(KEY));if(d&&d.isciler)return migrate(Object.assign(blank(),d));}catch(e){}return blank();}
 function migrate(d){
   /* v2'deki tek "uygulayan yetkili" kaydı, yönetici yetkili ilk kullanıcıya dönüşür */
   if(!d.kullanicilar.length&&d.ayar.yetkili){
@@ -548,7 +549,7 @@ function stamp(s,durum,tarih,not){
   s.durum=durum;s.tarih=tarih||today();s.kisi=u?u.ad:"";s.kisiId=u?u.id:"";s.kisiRol=u?u.rol:"";
   s.saat=nowHM();s.kayit=new Date().toISOString();if(not!==undefined)s.not=not;
 }
-function save(){markChanges(DB);try{localStorage.setItem(KEY,JSON.stringify(DB));}catch(e){}if(SHARED.state==="ok")saveShared();}
+function save(){markChanges(DB);if(!SERVER){try{localStorage.setItem(KEY,JSON.stringify(DB));}catch(e){}}if(SHARED.state==="ok")saveShared();}
 function bury(id){(DB.silinen=DB.silinen||[]).push(id);}
 function uid(){return Date.now().toString(36)+Math.random().toString(36).slice(2,7);}
 
@@ -919,6 +920,12 @@ function mergeList(a,b,dead,deep){
     map.set(x.id,deep?deep(win,lose):win);});
   return [...map.values()].filter(x=>!dead.has(x.id));
 }
+/* evrak kutuları tek tek birleşir: her kutuda son işaretleyen kazanır */
+function mergeEvrak(a,b){
+  const o=Object.assign({},b||{});
+  Object.entries(a||{}).forEach(([k,v])=>{const w=o[k];if(!w||(v.kayit||"")>=(w.kayit||""))o[k]=v;});
+  return o;
+}
 function mergeDB(remote,local){
   const dead=new Set([...(remote.silinen||[]),...(local.silinen||[])]);
   const r=Object.assign(blank(),remote);
@@ -928,6 +935,7 @@ function mergeDB(remote,local){
   r.santiyeler={};
   Object.keys(COMPANIES).forEach(co=>r.santiyeler[co]=mergeList((remote.santiyeler||{})[co],(local.santiyeler||{})[co],dead));
   r.isciler=mergeList(remote.isciler,local.isciler,dead,(win,lose)=>Object.assign({},win,{
+    evrak:mergeEvrak(win.evrak,lose.evrak),
     surecler:mergeList(win.surecler,lose.surecler,dead,(pw,pl)=>Object.assign({},pw,{adimlar:mergeList(pw.adimlar,pl.adimlar,dead)}))
   }));
   r.aktif=local.aktif;
@@ -935,20 +943,34 @@ function mergeDB(remote,local){
 }
 
 /* --- dosya okuma / yazma --- */
-async function readShared(){const f=await SHARED.handle.getFile();const t=await f.text();if(!t.trim())return null;const d=JSON.parse(t);if(!d.isciler)throw new Error("Bu dosya bir İşçi Takip kayıt dosyası değil.");return migrate(Object.assign(blank(),d));}
-async function writeShared(d){const w=await SHARED.handle.createWritable();await w.write(JSON.stringify(d,null,1));await w.close();}
+function cache(){if(!SERVER){try{localStorage.setItem(KEY,JSON.stringify(DB));}catch(e){}}}
+async function readShared(){
+  let t;
+  if(SERVER){const r=await fetch("api/kayit",{cache:"no-store",credentials:"same-origin"});
+    if(r.status===401){location.href="giris";throw new Error("Oturum süresi doldu.");}
+    if(!r.ok)throw new Error("Sunucu yanıt vermedi ("+r.status+").");t=await r.text();}
+  else{const f=await SHARED.handle.getFile();t=await f.text();}
+  if(!t.trim()){SHARED.base=0;return null;}const d=JSON.parse(t);SHARED.base=d.rev||0;if(!d.isciler)throw new Error("Bu dosya bir İşçi Takip kayıt dosyası değil.");return migrate(Object.assign(blank(),d));}
+async function writeShared(d,base){
+  if(SERVER){const r=await fetch("api/kayit",{method:"PUT",credentials:"same-origin",headers:{"Content-Type":"application/json","X-Taban-Rev":String(base===undefined?(SHARED.base||0):base)},body:JSON.stringify(d)});
+    if(r.status===409){const e=new Error("çakışma");e.cakisma=true;throw e;}
+    if(r.status===401){location.href="giris";throw new Error("Oturum süresi doldu.");}
+    if(!r.ok)throw new Error("Sunucu kaydı almadı ("+r.status+").");SHARED.base=d.rev;return;}
+  const w=await SHARED.handle.createWritable();await w.write(JSON.stringify(d,null,1));await w.close();}
 let WRITING=Promise.resolve(), DIRTY=false;
 function saveShared(){
   DIRTY=true;
   WRITING=WRITING.then(async()=>{
     if(!DIRTY)return;DIRTY=false;
     try{
-      const remote=await readShared();
       let changed=false;
-      if(remote&&(remote.rev||0)!==(DB.rev||0)){const before=JSON.stringify(DB);DB=mergeDB(remote,DB);changed=JSON.stringify(DB)!==before;}
-      DB.rev=Date.now();
-      await writeShared(DB);
-      try{localStorage.setItem(KEY,JSON.stringify(DB));}catch(e){}snapshot(DB);
+      for(let i=0;;i++){
+        const remote=await readShared(), base=SHARED.base;
+        if(remote&&(remote.rev||0)!==(DB.rev||0)){const before=JSON.stringify(DB);DB=mergeDB(remote,DB);changed=changed||JSON.stringify(DB)!==before;}
+        DB.rev=Date.now();
+        try{await writeShared(DB,base);break;}catch(e){if(!e.cakisma||i>=4)throw e;}
+      }
+      cache();snapshot(DB);
       SHARED.last=nowHM();SHARED.err="";
       if(changed)softRender();
     }catch(e){SHARED.err=e.message||String(e);toast("Ortak dosyaya yazılamadı: "+SHARED.err);}
@@ -958,7 +980,8 @@ function saveShared(){
 async function pullShared(){
   if(SHARED.state!=="ok")return;
   try{const remote=await readShared();
-    if(remote&&(remote.rev||0)>(DB.rev||0)){DB=mergeDB(remote,DB);DB.rev=remote.rev;try{localStorage.setItem(KEY,JSON.stringify(DB));}catch(e){}snapshot(DB);SHARED.last=nowHM();softRender();}
+    if(remote&&(remote.rev||0)>(DB.rev||0)){DB=mergeDB(remote,DB);DB.rev=remote.rev;cache();snapshot(DB);softRender();}
+    SHARED.last=nowHM();SHARED.err="";
   }catch(e){SHARED.err=e.message||String(e);}
 }
 /* yazı yazılırken ekranı yenileme */
@@ -970,7 +993,7 @@ async function attach(handle,{create}={}){
   if(create){DB.rev=Date.now();await writeShared(DB);}
   else{const remote=await readShared();
     if(remote){DB=remote;}else{DB.rev=Date.now();await writeShared(DB);}}
-  try{localStorage.setItem(KEY,JSON.stringify(DB));}catch(e){}snapshot(DB);
+  cache();snapshot(DB);
   await kvSet("handle",handle);SHARED.state="ok";SHARED.last=nowHM();
 }
 async function openSharedFile(){
@@ -993,7 +1016,19 @@ async function reconnect(){
 }
 async function goLocal(){SHARED.handle=null;SHARED.state="local";SHARED.name="";await kvSet("handle",undefined);render();toast("Kayıtlar bundan sonra yalnız bu bilgisayarda tutulur.");}
 
+async function bootServer(){
+  SHARED.name="ofis sunucusu";
+  try{const remote=await readShared();
+    if(remote)DB=remote;else{DB.rev=Date.now();await writeShared(DB);}
+    snapshot(DB);SHARED.state="ok";SHARED.last=nowHM();
+  }catch(e){SHARED.err=e.message||String(e);SHARED.state="down";}
+  render();
+  setInterval(()=>{if(SHARED.state==="down")bootServerRetry();else pullShared();},10000);
+  window.addEventListener("focus",pullShared);
+}
+async function bootServerRetry(){try{const remote=await readShared();if(remote)DB=remote;snapshot(DB);SHARED.state="ok";SHARED.err="";render();}catch(e){}}
 async function bootShared(){
+  if(SERVER){return bootServer();}
   if(!FS_OK){render();return;}
   try{const h=await kvGet("handle");
     if(h){SHARED.handle=h;SHARED.name=h.name;
@@ -1069,6 +1104,8 @@ function curCo(){const u=me();const cos=userCos(u);if(!cos.includes(DB.aktif))DB
 
 function render(){
   const app=$("#app");
+  if(SHARED.state==="down"){document.body.dataset.co="aker";app.innerHTML=`<div class="login"><div class="lc"><div class="lh"><h1>Ofis sunucusuna ulaşılamıyor</h1></div><div style="padding:24px 30px"><p>${esc(SHARED.err)}</p><p>Sunucunun çalıştığı bilgisayarın açık olduğunu kontrol edin. Bağlantı gelince sayfa kendiliğinden açılır.</p></div></div></div>`;return;}
+  if(SERVER&&SHARED.state!=="ok"){app.innerHTML="";return;}
   if(SHARED.state==="need"){document.body.dataset.co="aker";app.innerHTML=viewConnect();return;}
   if(!DB.kullanicilar.length){document.body.dataset.co="aker";app.innerHTML=viewSetup();return;}
   const u=me();
@@ -1114,9 +1151,9 @@ function viewSetup(){
         <label class="fld"><span>Adı soyadı</span><input class="inp" id="suAd"></label>
         <label class="fld"><span>Görevi</span><select class="inp" id="suRol">${ROLE_PICK.map(r=>`<option value="${r}" ${r==="mudur"?"selected":""}>${ROLES[r]}</option>`).join("")}</select></label>
       </div><div class="err" id="suErr" style="margin-top:8px"></div>
-      <div style="margin-top:18px;display:flex;gap:10px;align-items:center;flex-wrap:wrap"><button class="btn p" data-act="setup">Kaydet ve başla</button><span style="color:var(--mute)">ya da</span><button class="btn" data-act="demo">Örnek verilerle dene</button></div>
+      <div style="margin-top:18px;display:flex;gap:10px;align-items:center;flex-wrap:wrap"><button class="btn p" data-act="setup">Kaydet ve başla</button>${SERVER?"":`<span style="color:var(--mute)">ya da</span><button class="btn" data-act="demo">Örnek verilerle dene</button>`}</div>
     </div>
-    <div class="lf"><span>Ekibiniz uygulamayı zaten kullanıyorsa ortak kayıt dosyasını açın.</span><span style="display:flex;gap:18px">${FS_OK?`<button class="lnk" data-act="sharedopen">Ortak kayıt dosyasını aç</button>`:""}<label class="lnk" style="cursor:pointer">Yedekten geri yükle<input type="file" accept=".json" class="hidden" data-restore></label></span></div>
+    <div class="lf"><span>Ekibiniz uygulamayı zaten kullanıyorsa ortak kayıt dosyasını açın.</span><span style="display:flex;gap:18px">${FS_OK&&!SERVER?`<button class="lnk" data-act="sharedopen">Ortak kayıt dosyasını aç</button>`:""}${SERVER?`<a class="lnk" href="cikis">Oturumu kapat</a>`:`<label class="lnk" style="cursor:pointer">Yedekten geri yükle<input type="file" accept=".json" class="hidden" data-restore></label>`}</span></div>
   </div></div>`;
 }
 function viewLogin(){
@@ -1532,7 +1569,8 @@ function viewSettings(){
       <p class="note">Asgari ücret, sözleşmede ücrete dâhil sayılabilecek fazla çalışma süresini hesaplamakta kullanılır. Her yıl yeni tutar yürürlüğe girince güncelleyin.</p>
       <div style="margin-top:16px"><button class="btn p" data-act="savesettings">Kaydet</button></div></div></div>
     <div class="box" style="grid-column:1/-1"><div class="boxhead"><h2>Kayıtların yeri</h2><div class="r">${SHARED.state==="ok"?"ortak dosya":"bu bilgisayar"}</div></div><div style="padding:18px">
-      ${SHARED.state==="ok"?`<p style="margin:0 0 14px">Kayıtlar ortak dosyada: <b>${esc(SHARED.name)}</b>. Her işlem dosyaya hemen yazılır; başkalarının değişiklikleri 15 saniyede bir ve pencereye dönüldüğünde okunur. Son eşitleme ${SHARED.last}.</p>
+      ${SERVER?`<p style="margin:0">Kayıtlar ofis sunucusunda tutulur. Her işlem sunucuya hemen yazılır; başkalarının değişiklikleri 10 saniyede bir ve pencereye dönüldüğünde gelir. Sunucu her gün kendiliğinden yedek alır. Son eşitleme ${SHARED.last}.</p>`
+      :SHARED.state==="ok"?`<p style="margin:0 0 14px">Kayıtlar ortak dosyada: <b>${esc(SHARED.name)}</b>. Her işlem dosyaya hemen yazılır; başkalarının değişiklikleri 15 saniyede bir ve pencereye dönüldüğünde okunur. Son eşitleme ${SHARED.last}.</p>
         <div style="display:flex;gap:8px;flex-wrap:wrap"><button class="btn" data-act="sharedopen">Başka ortak dosya aç</button><button class="btn warn" data-act="golocal">Ortak dosyadan ayrıl</button></div>`
       :FS_OK?`<p style="margin:0 0 14px;color:#444">Uygulamayı birden çok kişi kullanacaksa kayıtları ekibin ortak klasöründeki (Google Drive, OneDrive veya ağ klasörü) bir dosyada tutun. Bu bilgisayardaki kayıtlar o dosyaya taşınır; diğer kişiler uygulamayı açıp aynı dosyayı seçer.</p>
         <div style="display:flex;gap:8px;flex-wrap:wrap"><button class="btn p" data-act="sharedcreate">Ortak kayıt dosyası oluştur</button><button class="btn" data-act="sharedopen">Var olan ortak dosyayı aç</button></div>`
@@ -1823,7 +1861,7 @@ function completeStep(k,durum,tarih,not){
 function evrakSet(k,e,val){
   const {w,p,s}=findByKey(k);if(!s)return;
   w.evrak=w.evrak||{};const u=me(), cur=w.evrak[e];
-  if(val===null||(cur&&cur.d===val))delete w.evrak[e];
+  if(val===null||(cur&&cur.d===val))w.evrak[e]={d:null,kayit:new Date().toISOString(),kisi:u?u.ad:""};
   else w.evrak[e]={d:val,tarih:today(),kisi:u?u.ad:"",kisiId:u?u.id:"",kayit:new Date().toISOString()};
   const D=evrakDurum(w);
   if(!D.eksik.length&&!closedStatus(s)){stamp(s,"tamam");s.oto=true;checkProcClose(w,p);toast("Zorunlu evrakların hepsi tamam; adım tamamlandı.");}

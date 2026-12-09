@@ -1,3 +1,4 @@
+const SERVER=!!window.SUNUCU;
 
 "use strict";
 /* ======================================================================
@@ -75,7 +76,7 @@ const ROLE_OWNER = {isci:"ozluk"};
 const KEY = "akerGrubuIsciTakip.v1";
 let DB = load();
 function blank(){return {rev:0,silinen:[],ayar:{asgari:"",klasor:"İşçi Belge Seti"},kullanicilar:[],santiyeler:{aker:[],akeroglu:[],akagac:[]},isciler:[],aktif:"aker"};}
-function load(){try{const d=JSON.parse(localStorage.getItem(KEY));if(d&&d.isciler)return migrate(Object.assign(blank(),d));}catch(e){}return blank();}
+function load(){if(SERVER)return blank();try{const d=JSON.parse(localStorage.getItem(KEY));if(d&&d.isciler)return migrate(Object.assign(blank(),d));}catch(e){}return blank();}
 function migrate(d){
   /* v2'deki tek "uygulayan yetkili" kaydı, yönetici yetkili ilk kullanıcıya dönüşür */
   if(!d.kullanicilar.length&&d.ayar.yetkili){
@@ -103,7 +104,7 @@ function stamp(s,durum,tarih,not){
   s.durum=durum;s.tarih=tarih||today();s.kisi=u?u.ad:"";s.kisiId=u?u.id:"";s.kisiRol=u?u.rol:"";
   s.saat=nowHM();s.kayit=new Date().toISOString();if(not!==undefined)s.not=not;
 }
-function save(){markChanges(DB);try{localStorage.setItem(KEY,JSON.stringify(DB));}catch(e){}if(SHARED.state==="ok")saveShared();}
+function save(){markChanges(DB);if(!SERVER){try{localStorage.setItem(KEY,JSON.stringify(DB));}catch(e){}}if(SHARED.state==="ok")saveShared();}
 function bury(id){(DB.silinen=DB.silinen||[]).push(id);}
 function uid(){return Date.now().toString(36)+Math.random().toString(36).slice(2,7);}
 

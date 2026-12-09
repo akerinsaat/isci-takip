@@ -18,6 +18,8 @@ function curCo(){const u=me();const cos=userCos(u);if(!cos.includes(DB.aktif))DB
 
 function render(){
   const app=$("#app");
+  if(SHARED.state==="down"){document.body.dataset.co="aker";app.innerHTML=`<div class="login"><div class="lc"><div class="lh"><h1>Ofis sunucusuna ulaşılamıyor</h1></div><div style="padding:24px 30px"><p>${esc(SHARED.err)}</p><p>Sunucunun çalıştığı bilgisayarın açık olduğunu kontrol edin. Bağlantı gelince sayfa kendiliğinden açılır.</p></div></div></div>`;return;}
+  if(SERVER&&SHARED.state!=="ok"){app.innerHTML="";return;}
   if(SHARED.state==="need"){document.body.dataset.co="aker";app.innerHTML=viewConnect();return;}
   if(!DB.kullanicilar.length){document.body.dataset.co="aker";app.innerHTML=viewSetup();return;}
   const u=me();
@@ -63,9 +65,9 @@ function viewSetup(){
         <label class="fld"><span>Adı soyadı</span><input class="inp" id="suAd"></label>
         <label class="fld"><span>Görevi</span><select class="inp" id="suRol">${ROLE_PICK.map(r=>`<option value="${r}" ${r==="mudur"?"selected":""}>${ROLES[r]}</option>`).join("")}</select></label>
       </div><div class="err" id="suErr" style="margin-top:8px"></div>
-      <div style="margin-top:18px;display:flex;gap:10px;align-items:center;flex-wrap:wrap"><button class="btn p" data-act="setup">Kaydet ve başla</button><span style="color:var(--mute)">ya da</span><button class="btn" data-act="demo">Örnek verilerle dene</button></div>
+      <div style="margin-top:18px;display:flex;gap:10px;align-items:center;flex-wrap:wrap"><button class="btn p" data-act="setup">Kaydet ve başla</button>${SERVER?"":`<span style="color:var(--mute)">ya da</span><button class="btn" data-act="demo">Örnek verilerle dene</button>`}</div>
     </div>
-    <div class="lf"><span>Ekibiniz uygulamayı zaten kullanıyorsa ortak kayıt dosyasını açın.</span><span style="display:flex;gap:18px">${FS_OK?`<button class="lnk" data-act="sharedopen">Ortak kayıt dosyasını aç</button>`:""}<label class="lnk" style="cursor:pointer">Yedekten geri yükle<input type="file" accept=".json" class="hidden" data-restore></label></span></div>
+    <div class="lf"><span>Ekibiniz uygulamayı zaten kullanıyorsa ortak kayıt dosyasını açın.</span><span style="display:flex;gap:18px">${FS_OK&&!SERVER?`<button class="lnk" data-act="sharedopen">Ortak kayıt dosyasını aç</button>`:""}${SERVER?`<a class="lnk" href="cikis">Oturumu kapat</a>`:`<label class="lnk" style="cursor:pointer">Yedekten geri yükle<input type="file" accept=".json" class="hidden" data-restore></label>`}</span></div>
   </div></div>`;
 }
 function viewLogin(){
@@ -481,7 +483,8 @@ function viewSettings(){
       <p class="note">Asgari ücret, sözleşmede ücrete dâhil sayılabilecek fazla çalışma süresini hesaplamakta kullanılır. Her yıl yeni tutar yürürlüğe girince güncelleyin.</p>
       <div style="margin-top:16px"><button class="btn p" data-act="savesettings">Kaydet</button></div></div></div>
     <div class="box" style="grid-column:1/-1"><div class="boxhead"><h2>Kayıtların yeri</h2><div class="r">${SHARED.state==="ok"?"ortak dosya":"bu bilgisayar"}</div></div><div style="padding:18px">
-      ${SHARED.state==="ok"?`<p style="margin:0 0 14px">Kayıtlar ortak dosyada: <b>${esc(SHARED.name)}</b>. Her işlem dosyaya hemen yazılır; başkalarının değişiklikleri 15 saniyede bir ve pencereye dönüldüğünde okunur. Son eşitleme ${SHARED.last}.</p>
+      ${SERVER?`<p style="margin:0">Kayıtlar ofis sunucusunda tutulur. Her işlem sunucuya hemen yazılır; başkalarının değişiklikleri 10 saniyede bir ve pencereye dönüldüğünde gelir. Sunucu her gün kendiliğinden yedek alır. Son eşitleme ${SHARED.last}.</p>`
+      :SHARED.state==="ok"?`<p style="margin:0 0 14px">Kayıtlar ortak dosyada: <b>${esc(SHARED.name)}</b>. Her işlem dosyaya hemen yazılır; başkalarının değişiklikleri 15 saniyede bir ve pencereye dönüldüğünde okunur. Son eşitleme ${SHARED.last}.</p>
         <div style="display:flex;gap:8px;flex-wrap:wrap"><button class="btn" data-act="sharedopen">Başka ortak dosya aç</button><button class="btn warn" data-act="golocal">Ortak dosyadan ayrıl</button></div>`
       :FS_OK?`<p style="margin:0 0 14px;color:#444">Uygulamayı birden çok kişi kullanacaksa kayıtları ekibin ortak klasöründeki (Google Drive, OneDrive veya ağ klasörü) bir dosyada tutun. Bu bilgisayardaki kayıtlar o dosyaya taşınır; diğer kişiler uygulamayı açıp aynı dosyayı seçer.</p>
         <div style="display:flex;gap:8px;flex-wrap:wrap"><button class="btn p" data-act="sharedcreate">Ortak kayıt dosyası oluştur</button><button class="btn" data-act="sharedopen">Var olan ortak dosyayı aç</button></div>`

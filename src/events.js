@@ -20,7 +20,7 @@ function completeStep(k,durum,tarih,not){
 function evrakSet(k,e,val){
   const {w,p,s}=findByKey(k);if(!s)return;
   w.evrak=w.evrak||{};const u=me(), cur=w.evrak[e];
-  if(val===null||(cur&&cur.d===val))delete w.evrak[e];
+  if(val===null||(cur&&cur.d===val))w.evrak[e]={d:null,kayit:new Date().toISOString(),kisi:u?u.ad:""};
   else w.evrak[e]={d:val,tarih:today(),kisi:u?u.ad:"",kisiId:u?u.id:"",kayit:new Date().toISOString()};
   const D=evrakDurum(w);
   if(!D.eksik.length&&!closedStatus(s)){stamp(s,"tamam");s.oto=true;checkProcClose(w,p);toast("Zorunlu evrakların hepsi tamam; adım tamamlandı.");}

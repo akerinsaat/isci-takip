@@ -1,6 +1,6 @@
 # İşçi Takip
 
-Aker İnşaat, Akeroğlu İnşaat ve Akağaç İnşaat için işçi özlük ve işe giriş takip uygulaması. Tek bir HTML dosyası olarak çalışır; sunucu gerektirmez.
+Aker İnşaat, Akeroğlu İnşaat ve Akağaç İnşaat için işçi özlük ve işe giriş takip uygulaması. Tek bir HTML dosyası olarak çalışır. Ekip kullanımı için ofisteki bir bilgisayarda çalışan küçük bir sunucusu vardır (`sunucu/`).
 
 ## Ne yapar
 
@@ -15,6 +15,10 @@ Aker İnşaat, Akeroğlu İnşaat ve Akağaç İnşaat için işçi özlük ve i
 `dist/İşçi Takip.html` dosyasını Chrome veya Edge ile açın. Denemek için açılış ekranındaki "Örnek verilerle dene" düğmesini kullanın; örnek kişiler ve numaralar uydurmadır.
 
 Word belgelerinin açılması için HTML dosyası, "İşçi Belge Seti" klasörünün yanında durmalıdır. Belge seti bu depoda yoktur.
+
+## Ofis sunucusu
+
+`sunucu/` klasöründe yalnız Python 3 ile çalışan sunucu vardır: şifreli giriş, ortak kayıtlar, kayıt bazında birleştirme ve günlük yedek. Kurulum: `sunucu/Kurulum.md`. Sunucu uygulamayı `dist/İşçi Takip.html` dosyasından sunar.
 
 ## Geliştirme
 

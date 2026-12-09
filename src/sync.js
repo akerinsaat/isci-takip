@@ -38,6 +38,12 @@ function mergeList(a,b,dead,deep){
     map.set(x.id,deep?deep(win,lose):win);});
   return [...map.values()].filter(x=>!dead.has(x.id));
 }
+/* evrak kutuları tek tek birleşir: her kutuda son işaretleyen kazanır */
+function mergeEvrak(a,b){
+  const o=Object.assign({},b||{});
+  Object.entries(a||{}).forEach(([k,v])=>{const w=o[k];if(!w||(v.kayit||"")>=(w.kayit||""))o[k]=v;});
+  return o;
+}
 function mergeDB(remote,local){
   const dead=new Set([...(remote.silinen||[]),...(local.silinen||[])]);
   const r=Object.assign(blank(),remote);
@@ -47,6 +53,7 @@ function mergeDB(remote,local){
   r.santiyeler={};
   Object.keys(COMPANIES).forEach(co=>r.santiyeler[co]=mergeList((remote.santiyeler||{})[co],(local.santiyeler||{})[co],dead));
   r.isciler=mergeList(remote.isciler,local.isciler,dead,(win,lose)=>Object.assign({},win,{
+    evrak:mergeEvrak(win.evrak,lose.evrak),
     surecler:mergeList(win.surecler,lose.surecler,dead,(pw,pl)=>Object.assign({},pw,{adimlar:mergeList(pw.adimlar,pl.adimlar,dead)}))
   }));
   r.aktif=local.aktif;
@@ -54,20 +61,34 @@ function mergeDB(remote,local){
 }
 
 /* --- dosya okuma / yazma --- */
-async function readShared(){const f=await SHARED.handle.getFile();const t=await f.text();if(!t.trim())return null;const d=JSON.parse(t);if(!d.isciler)throw new Error("Bu dosya bir İşçi Takip kayıt dosyası değil.");return migrate(Object.assign(blank(),d));}
-async function writeShared(d){const w=await SHARED.handle.createWritable();await w.write(JSON.stringify(d,null,1));await w.close();}
+function cache(){if(!SERVER){try{localStorage.setItem(KEY,JSON.stringify(DB));}catch(e){}}}
+async function readShared(){
+  let t;
+  if(SERVER){const r=await fetch("api/kayit",{cache:"no-store",credentials:"same-origin"});
+    if(r.status===401){location.href="giris";throw new Error("Oturum süresi doldu.");}
+    if(!r.ok)throw new Error("Sunucu yanıt vermedi ("+r.status+").");t=await r.text();}
+  else{const f=await SHARED.handle.getFile();t=await f.text();}
+  if(!t.trim()){SHARED.base=0;return null;}const d=JSON.parse(t);SHARED.base=d.rev||0;if(!d.isciler)throw new Error("Bu dosya bir İşçi Takip kayıt dosyası değil.");return migrate(Object.assign(blank(),d));}
+async function writeShared(d,base){
+  if(SERVER){const r=await fetch("api/kayit",{method:"PUT",credentials:"same-origin",headers:{"Content-Type":"application/json","X-Taban-Rev":String(base===undefined?(SHARED.base||0):base)},body:JSON.stringify(d)});
+    if(r.status===409){const e=new Error("çakışma");e.cakisma=true;throw e;}
+    if(r.status===401){location.href="giris";throw new Error("Oturum süresi doldu.");}
+    if(!r.ok)throw new Error("Sunucu kaydı almadı ("+r.status+").");SHARED.base=d.rev;return;}
+  const w=await SHARED.handle.createWritable();await w.write(JSON.stringify(d,null,1));await w.close();}
 let WRITING=Promise.resolve(), DIRTY=false;
 function saveShared(){
   DIRTY=true;
   WRITING=WRITING.then(async()=>{
     if(!DIRTY)return;DIRTY=false;
     try{
-      const remote=await readShared();
       let changed=false;
-      if(remote&&(remote.rev||0)!==(DB.rev||0)){const before=JSON.stringify(DB);DB=mergeDB(remote,DB);changed=JSON.stringify(DB)!==before;}
-      DB.rev=Date.now();
-      await writeShared(DB);
-      try{localStorage.setItem(KEY,JSON.stringify(DB));}catch(e){}snapshot(DB);
+      for(let i=0;;i++){
+        const remote=await readShared(), base=SHARED.base;
+        if(remote&&(remote.rev||0)!==(DB.rev||0)){const before=JSON.stringify(DB);DB=mergeDB(remote,DB);changed=changed||JSON.stringify(DB)!==before;}
+        DB.rev=Date.now();
+        try{await writeShared(DB,base);break;}catch(e){if(!e.cakisma||i>=4)throw e;}
+      }
+      cache();snapshot(DB);
       SHARED.last=nowHM();SHARED.err="";
       if(changed)softRender();
     }catch(e){SHARED.err=e.message||String(e);toast("Ortak dosyaya yazılamadı: "+SHARED.err);}
@@ -77,7 +98,8 @@ function saveShared(){
 async function pullShared(){
   if(SHARED.state!=="ok")return;
   try{const remote=await readShared();
-    if(remote&&(remote.rev||0)>(DB.rev||0)){DB=mergeDB(remote,DB);DB.rev=remote.rev;try{localStorage.setItem(KEY,JSON.stringify(DB));}catch(e){}snapshot(DB);SHARED.last=nowHM();softRender();}
+    if(remote&&(remote.rev||0)>(DB.rev||0)){DB=mergeDB(remote,DB);DB.rev=remote.rev;cache();snapshot(DB);softRender();}
+    SHARED.last=nowHM();SHARED.err="";
   }catch(e){SHARED.err=e.message||String(e);}
 }
 /* yazı yazılırken ekranı yenileme */
@@ -89,7 +111,7 @@ async function attach(handle,{create}={}){
   if(create){DB.rev=Date.now();await writeShared(DB);}
   else{const remote=await readShared();
     if(remote){DB=remote;}else{DB.rev=Date.now();await writeShared(DB);}}
-  try{localStorage.setItem(KEY,JSON.stringify(DB));}catch(e){}snapshot(DB);
+  cache();snapshot(DB);
   await kvSet("handle",handle);SHARED.state="ok";SHARED.last=nowHM();
 }
 async function openSharedFile(){
@@ -112,7 +134,19 @@ async function reconnect(){
 }
 async function goLocal(){SHARED.handle=null;SHARED.state="local";SHARED.name="";await kvSet("handle",undefined);render();toast("Kayıtlar bundan sonra yalnız bu bilgisayarda tutulur.");}
 
+async function bootServer(){
+  SHARED.name="ofis sunucusu";
+  try{const remote=await readShared();
+    if(remote)DB=remote;else{DB.rev=Date.now();await writeShared(DB);}
+    snapshot(DB);SHARED.state="ok";SHARED.last=nowHM();
+  }catch(e){SHARED.err=e.message||String(e);SHARED.state="down";}
+  render();
+  setInterval(()=>{if(SHARED.state==="down")bootServerRetry();else pullShared();},10000);
+  window.addEventListener("focus",pullShared);
+}
+async function bootServerRetry(){try{const remote=await readShared();if(remote)DB=remote;snapshot(DB);SHARED.state="ok";SHARED.err="";render();}catch(e){}}
 async function bootShared(){
+  if(SERVER){return bootServer();}
   if(!FS_OK){render();return;}
   try{const h=await kvGet("handle");
     if(h){SHARED.handle=h;SHARED.name=h.name;
