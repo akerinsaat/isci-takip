@@ -12,8 +12,10 @@ for f in sorted(os.listdir(os.path.join(H,'fonts'))):
 def svg(n):
     s=r('logos/'+n+'.svg'); s=re.sub(r'<metadata>.*?</metadata>','',s,flags=re.S); s=s.replace(' xmlns:c2pa="http://c2pa.org/manifest"','')
     s=re.sub(r'<\?xml[^>]*\?>','',s)
-    return re.sub(r'\s+',' ',s).strip()
-L={co:{'yatay':svg(f'{co}-yatay-renkli'),'isaret':svg(f'{co}-isaret-renkli'),'baski':svg(f'{co}-yatay-siyah')} for co in ('aker','akagac')}
+    s=re.sub(r'\s+',' ',s).strip()
+    # Logo <img> olarak gömülür: amblemdeki maske/kırpma kimlikleri sayfada çakışmasın
+    return '<img class="logo" alt="" src="data:image/svg+xml;base64,'+base64.b64encode(s.encode('utf-8')).decode()+'">'
+L={co:{'yatay':svg(f'{co}-yatay-renkli'),'isaret':svg(f'{co}-isaret-renkli'),'baski':svg(f'{co}-yatay-siyah')} for co in ('aker','akeroglu','akagac')}
 out=r('shell.html').replace('/*FONTS*/','\n'.join(css)).replace('/*STYLE*/',r('style.css')) \
   .replace('/*LOGOS*/','const LOGOS='+json.dumps(L,ensure_ascii=False)+';').replace('/*ICONS*/',r('icons.js')) \
   .replace('/*CORE*/',r('core.js')+'\n'+r('sync.js')+'\n'+r('demo.js')).replace('/*VIEWS*/',r('views.js')).replace('/*EVENTS*/',r('events.js'))
