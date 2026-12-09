@@ -12,9 +12,10 @@ function completeStep(k,durum,tarih,not){
   checkProcClose(w,p);save();UI.form=null;
   if(ROUTE.v==="inbox"){const nq=myQueue().map(x=>key(x.w,x.p,x.s));ROUTE.sel=nq[Math.min(idx,nq.length-1)]||null;}
   else ROUTE.sel=null;
-  if(ROUTE.v==="worker"&&ROUTE.mode==="all"){const nx=openSteps(w).find(x=>x.p.id===p.id)||openSteps(w)[0];ROUTE.tile=nx?key(nx.w,nx.p,nx.s):null;}
+  if(ROUTE.v==="worker")ROUTE.tile=null;
   render();
-  toast(s.kapi?"Sahaya çıkış onaylandı. İşçi çalışmaya başlayabilir.":`${s.kod?s.kod+" · ":""}${s.baslik} kaydedildi.`,k);
+  const miss=p.adimlar.filter(o=>o.g<s.g&&!closedStatus(o)&&!o.opsiyonel).length;
+  toast(miss?`${s.kod?s.kod+" · ":""}${s.baslik} kaydedildi. Önceki ${miss} adım hâlâ tamamlanmadı.`:s.kapi?"Sahaya çıkış onaylandı. İşçi çalışmaya başlayabilir.":`${s.kod?s.kod+" · ":""}${s.baslik} kaydedildi.`,k);
 }
 function undoStep(k){
   const {w,p,s}=findByKey(k);if(!s)return;
@@ -22,7 +23,7 @@ function undoStep(k){
   if(p.tur==="ayrilis"&&w.durum==="ayrildi"){w.durum="aktif";delete w.ayrilis;}
   s.durum="bekliyor";s.tarih="";s.kisi="";s.kisiId="";s.kisiRol="";s.saat="";s.kayit="";s.not="";p.kapandi=null;
   save();document.querySelectorAll(".toast").forEach(x=>x.remove());
-  if(ROUTE.v==="inbox")ROUTE.sel=k;else if(ROUTE.v==="worker"){ROUTE.sel=s.id;ROUTE.tile=k;}
+  if(ROUTE.v==="inbox")ROUTE.sel=k;else if(ROUTE.v==="worker"){ROUTE.sel=s.id;ROUTE.tile=null;}
   render();
 }
 function readFile(input){
@@ -39,7 +40,7 @@ document.addEventListener("click",e=>{
   if(!e.target.closest(".search")){const r=$("#sres");if(r)r.innerHTML="";}
   const el=e.target.closest("[data-act]");if(!el)return;
   const a=el.dataset.act;
-  if(a==="veil"&&e.target!==el)return;
+  if((a==="veil"||(a==="tileclose"&&el.classList.contains("tveil")))&&e.target!==el)return;
   switch(a){
     case "setup":{
       const ad=$("#suAd").value.trim();if(!ad){$("#suErr").textContent="Adı soyadı yazılmalı.";break;}
@@ -57,8 +58,9 @@ document.addEventListener("click",e=>{
     case "wf":ROUTE.f=el.dataset.f;render();break;
     case "qsel":ROUTE.sel=el.dataset.k;UI.form=null;render();break;
     case "mode":ROUTE.mode=el.dataset.m;render();break;
-    case "tile":ROUTE.tile=ROUTE.tile===el.dataset.k?null:el.dataset.k;UI.form=null;render();{const d=document.querySelector(".tiledet");if(d&&ROUTE.tile)d.scrollIntoView({block:"nearest",behavior:"smooth"});}break;
-    case "wsel":ROUTE.mode="next";ROUTE.sel=el.dataset.s;UI.form=null;render();window.scrollTo(0,0);break;
+    case "tile":ROUTE.tile=el.dataset.k;UI.form=null;render();break;
+    case "tileclose":ROUTE.tile=null;UI.form=null;render();break;
+    case "wsel":{const w=curWorker();const x=w&&(w.surecler||[]).flatMap(p=>p.adimlar.map(s=>({p,s}))).find(x=>x.s.id===el.dataset.s);ROUTE.mode="all";ROUTE.tile=x?key(w,x.p,x.s):null;UI.form=null;render();break;}
     case "done":completeStep(el.dataset.k,"tamam");break;
     case "formopen":UI.form=el.dataset.k;render();{const n=$("#fNote");if(n)n.focus();}break;
     case "formclose":UI.form=null;render();break;
@@ -132,7 +134,7 @@ document.addEventListener("input",e=>{
   box.innerHTML=`<div class="sres">${hits.length?hits.map(w=>`<button data-act="open" data-id="${w.id}"><b style="font-weight:600">${esc(fullName(w))}</b><small>${esc(w.is.gorev)} · ${COMPANIES[w.sirket].ad}${w.durum!=="aktif"?" · ayrıldı":""}</small></button>`).join(""):`<div class="none">Eşleşen işçi yok.</div>`}</div>`;
 });
 document.addEventListener("keydown",e=>{
-  if(e.key==="Escape"){closeModal();if(UI.menu){UI.menu=null;render();}}
+  if(e.key==="Escape"){closeModal();if(ROUTE.tile){ROUTE.tile=null;UI.form=null;render();}if(UI.menu){UI.menu=null;render();}}
   if(e.key==="Enter"&&e.target.dataset.input==="search"){const b=$("#sres button");if(b)b.click();}
 });
 snapshot(DB);

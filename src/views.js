@@ -169,13 +169,14 @@ function focusCard(w,p,s){
   const tooEarly=s.enGec&&daysLeft(s.enGec)>0;
   const k=key(w,p,s), form=UI.form===k;
   const primary=s.eylem==="devret"?"Yeni şirkette kaydı aç":s.imza?"İmzalandı, sonraki adıma geç":"Yapıldı, sonraki adıma geç";
-  const facts=factsFor(w,p,s);
+  const facts=factsFor(w,p,s), prev=prevOpen(p,s);
   return `<div class="focus">
-    <div class="lbl">${tooEarly?"Sırada":"Şimdi yapılacak"} · ${ROLES[stepOwner(s)]}${!mine?`<span class="other">Bu adım ${ROLES[stepOwner(s)].toLocaleLowerCase("tr")} görevinde; siz işaretlerseniz sizin adınızla kaydedilir.</span>`:""}</div>
+    <div class="lbl">${prev.length?"Sırası gelmedi":tooEarly?"Sırada":"Şimdi yapılacak"} · ${ROLES[stepOwner(s)]}${!mine?`<span class="other">Bu adım ${ROLES[stepOwner(s)].toLocaleLowerCase("tr")} görevinde; siz işaretlerseniz sizin adınızla kaydedilir.</span>`:""}</div>
     <h2>${s.kod?`<span class="c">${s.kod}</span>`:""}${esc(s.baslik)}</h2>
     <div class="sub">${esc(p.baslik)}${p.ozet?" · "+esc(p.ozet):""}${s.kapi?" · sahaya çıkış onayı":""}${s.opsiyonel?" · gerekiyorsa":""}</div>
     <p class="todo">${s.ne}</p>
     ${facts.length?`<div class="facts">${facts.map(([a,b])=>`<div><small>${a}</small>${b}</div>`).join("")}</div>`:""}
+    ${prev.length&&!p.kapandi?`<div class="missing">${ic("alert",16)}<div><b>Önce şu adımlar tamamlanmalı:</b> ${prev.map(o=>`<b>${esc(tileCode(o))}</b> ${esc(o.baslik)}`).join(", ")}.<br>${s.kapi?"Bunlar bitmeden işçinin sahaya çıkması önerilmez. ":""}Yine de işaretleyebilirsiniz; eksik adımlar işçinin dosyasında uyarı olarak kalır.</div></div>`:""}
     ${p.kapandi?"":tooEarly?`<div class="early">${ic("lock",16)} Bu adım en erken <b>${tr(s.enGec)}</b> tarihinde yapılabilir.</div>`:`
     <div class="acts">
       <button class="btn p xl" data-act="${s.eylem==="devret"?"devret":"done"}" data-k="${k}">${ic("check",19)} ${primary}</button>
@@ -254,12 +255,11 @@ function viewWorkers(){
 
 /* ---------------- İşçi dosyası (C) ---------------- */
 function viewWorker(){
-  const w=curWorker(), co=COMPANIES[w.sirket], h=headline(w), mode=ROUTE.mode||"next";
+  const w=curWorker(), co=COMPANIES[w.sirket], h=headline(w), mode=ROUTE.mode==="info"||ROUTE.mode==="list"?ROUTE.mode:"all";
   const g=(w.surecler||[]).find(p=>p.tur==="giris");
   const nAll=(w.surecler||[]).reduce((a,p)=>a+p.adimlar.length,0);
   let body="";
-  if(mode==="next")body=workerNext(w);
-  else if(mode==="all")body=workerTiles(w);
+  if(mode==="all")body=workerTiles(w);
   else if(mode==="list")body=workerAll(w);
   else body=workerInfo(w);
   const done=g?procProgress(g):{d:0,t:0};
@@ -268,7 +268,7 @@ function viewWorker(){
     <div><h1>${esc(fullName(w))}</h1><div class="meta"><span>${esc(w.is.gorev)}</span><span>${esc(santiyeAdi(w.sirket,w.is.santiye))}</span><span>${w.kararlar.sozlesme} ${DOCS[w.kararlar.sozlesme]}</span><span>İlk çalışma ${tr(w.is.baslama)}</span>${w.sirket!==DB.aktif?`<span>${co.ad}</span>`:""}</div></div>
     <div class="rt"><b class="${h.c==="late"?"due late":""}">${h.t}</b>${g&&!onSite(w)?`${done.d} / ${done.t} adım tamam`:h.s}${!onSite(w)?segBar(g):""}</div></div></div>
   ${(()=>{const m=missingInfo(w);return m.length&&w.durum==="aktif"?`<div class="missing row"><div><b>Eksik bilgi:</b> ${m.map(x=>x.ad).join(", ")}</div><button class="btn" data-act="editw">Bilgileri tamamla</button></div>`:"";})()}
-  <div class="bar"><div class="segsel"><button class="${mode==="next"?"on":""}" data-act="mode" data-m="next">Sıradaki adım</button><button class="${mode==="all"||mode==="list"?"on":""}" data-act="mode" data-m="all">Adım kartları (${nAll})</button><button class="${mode==="info"?"on":""}" data-act="mode" data-m="info">Bilgiler</button></div>
+  <div class="bar"><div class="segsel"><button class="${mode==="all"||mode==="list"?"on":""}" data-act="mode" data-m="all">Adım kartları (${nAll})</button><button class="${mode==="info"?"on":""}" data-act="mode" data-m="info">Bilgiler</button></div>
     <div class="r">${w.durum==="aktif"?`<button class="btn" data-act="procmenu">${ic("plus")} Yeni süreç</button>`:""}<button class="btn" data-act="print">${ic("print")} Föyü yazdır</button></div></div>
   ${body}`;
 }
@@ -306,9 +306,9 @@ function workerAll(w){
     const stages=[...new Set(p.adimlar.map(s=>s.stage))];
     return `<tr class="proc"><td colspan="5">${esc(p.baslik)}<small>${esc(p.ozet||"")}${p.kapandi?` · ${tr(p.kapandi)} tarihinde tamamlandı`:` · ${pr.d} / ${pr.t}`}</small></td></tr>`+
       stages.map(sg=>{const ss=p.adimlar.filter(s=>s.stage===sg);return `<tr class="grp"><td colspan="5">${names[sg]}<span>${ss.filter(closedStatus).length} / ${ss.length}</span></td></tr>`+
-        ss.map(s=>{const st=stepState(p,s);const cls=p.kapandi?"":st==="cur"?"cur click":st==="lock"?"lock":"";
+        ss.map(s=>{const st=stepState(p,s);const cls=p.kapandi?"":st==="cur"?"cur click":st==="lock"?"lock click":"";
           const undo=lastDone&&lastDone.id===s.id&&!p.kapandi&&s.kayit?` <button class="lnk mute" style="font-size:12.5px;margin-left:8px" data-act="undo" data-k="${key(w,p,s)}">geri al</button>`:"";
-          return `<tr class="${cls}" ${st==="cur"&&!p.kapandi?`data-act="wsel" data-s="${s.id}"`:""}><td class="code">${s.kod||"—"}</td><td>${esc(s.baslik)}${s.kapi?'<span class="gatemark">sahaya çıkış onayı</span>':""}${s.opsiyonel?'<span class="opt">gerekiyorsa</span>':""}</td><td class="who">${ROLES[stepOwner(s)]}</td><td>${dueCell(s)}</td><td>${statusCell(p,s)}${undo}</td></tr>`;}).join("");}).join("");
+          return `<tr class="${cls}" ${!closedStatus(s)&&!p.kapandi?`data-act="tile" data-k="${key(w,p,s)}"`:""}><td class="code">${s.kod||"—"}</td><td>${esc(s.baslik)}${s.kapi?'<span class="gatemark">sahaya çıkış onayı</span>':""}${s.opsiyonel?'<span class="opt">gerekiyorsa</span>':""}</td><td class="who">${ROLES[stepOwner(s)]}</td><td>${dueCell(s)}</td><td>${statusCell(p,s)}${undo}</td></tr>`;}).join("");}).join("");
   }).join("");
   return `<div class="box"><table class="t"><thead><tr><th style="width:70px">Belge</th><th>Adım</th><th style="width:170px">Sorumlu</th><th style="width:120px">Son gün</th><th style="width:230px">Durum</th></tr></thead><tbody>${rows}</tbody></table></div>`;
 }
@@ -319,22 +319,25 @@ function tileCode(s){
   const b=s.baslik||"";const m=TILE_WORD.find(([r])=>r.test(b));
   return m?m[1]:(b.split(/\s+/)[0]||"—");
 }
+function prevOpen(p,s){return p.adimlar.filter(o=>o.g<s.g&&!closedStatus(o)&&!o.opsiyonel);}
+function isSkipped(p,s){return !p.kapandi&&!closedStatus(s)&&!s.opsiyonel&&p.adimlar.some(o=>o.g>s.g&&closedStatus(o));}
+function skippedSteps(w){return (w.surecler||[]).flatMap(p=>p.adimlar.filter(s=>isSkipped(p,s)).map(s=>({p,s})));}
 function tileHtml(w,p,s,selK){
-  const st=p.kapandi&&!closedStatus(s)?"off":stepState(p,s), k=key(w,p,s);
+  const st=p.kapandi&&!closedStatus(s)?"off":stepState(p,s), k=key(w,p,s), skip=isSkipped(p,s);
   const early=st==="cur"&&s.enGec&&daysLeft(s.enGec)>0;
   const d=s.son&&!closedStatus(s)?daysLeft(s.son):null;
   const due=d===null||st==="off"?"":`<div class="su due ${d<0?"late":d<=3?"soon":""}">${d<0?"süresi geçti · ":"son gün "}${shortDate(s.son)}</div>`;
   const stat=st==="done"?`${ic("check",14)}<span>${shortDate(s.tarih)}${s.kisi?" · "+esc(initials(s.kisi)):""}</span>`
     :st==="na"?`<span>gerekmedi</span>`
     :st==="cur"?(early?`<span>${shortDate(s.enGec)} sonrası</span>`:`<span>Şimdi</span>`)
-    :st==="lock"?ic("lock",14):"";
-  return `<button class="tile ${st}${early?" early":""}${k===selK?" sel":""}" data-act="tile" data-k="${k}" title="${esc(s.baslik)}">
+    :st==="lock"?`<span>sırası gelmedi</span>`:"";
+  return `<button class="tile ${st}${early?" early":""}${skip?" skip":""}${k===selK?" sel":""}" data-act="tile" data-k="${k}" title="${esc(s.baslik)}">
     <span class="ti">${esc(s.baslik)}</span><span class="su">${ROLES[stepOwner(s)]}${s.opsiyonel?" · gerekiyorsa":""}</span>${due}
-    <span class="ft"><span class="k">${esc(tileCode(s))}</span><span class="s">${stat}</span></span></button>`;
+    <span class="ft"><span class="k">${esc(tileCode(s))}</span><span class="s">${skip?`<span class="sk">eksik</span>`:""}${stat}</span></span></button>`;
 }
 function tileDetail(w,p,s){
   const st=stepState(p,s), k=key(w,p,s);
-  if(st==="cur"&&!p.kapandi)return `<div class="box tiledet">${focusCard(w,p,s)}</div>`;
+  if(!closedStatus(s)&&!p.kapandi)return focusCard(w,p,s);
   const lastDone=[...p.adimlar].filter(closedStatus).sort((a,b)=>(b.kayit||"").localeCompare(a.kayit||""))[0];
   const doc=s.kod&&DOCS[s.kod]?`<a class="btn" href="${docHref(w.sirket,s.kod)}" target="_blank" rel="noopener">${ic("print",16)} Belgeyi aç</a>`:"";
   let lbl,body;
@@ -343,12 +346,11 @@ function tileDetail(w,p,s){
     body=`<div class="facts"><div><small>Tarih</small>${tr(s.tarih)}${s.saat?" · "+esc(s.saat):""}</div><div><small>İşaretleyen</small>${esc(s.kisi||"—")}${s.kisiRol?`<span class="who"> · ${ROLES[s.kisiRol]||""}</span>`:""}</div>${s.not?`<div><small>Not</small>${esc(s.not)}</div>`:""}</div>
       <div class="acts">${doc}${lastDone&&lastDone.id===s.id&&!p.kapandi&&s.kayit?`<button class="btn" data-act="undo" data-k="${k}">Geri al</button>`:""}</div>`;
   }else{
-    const prev=p.adimlar.filter(o=>o.g<s.g&&!closedStatus(o)&&!o.opsiyonel);
-    lbl=p.kapandi?"Süreç kapandı":"Sırası gelmedi · "+ROLES[stepOwner(s)];
-    body=`<p class="todo">${s.ne}</p>${prev.length&&!p.kapandi?`<div class="early">${ic("lock",16)} Önce şu adımlar bitmeli: ${prev.map(o=>`<b>${esc(tileCode(o))}</b> ${esc(o.baslik)}`).join(", ")}</div>`:""}<div class="acts">${doc}</div>`;
+    lbl="Süreç kapandı";
+    body=`<p class="todo">${s.ne}</p><div class="acts">${doc}</div>`;
   }
-  return `<div class="box tiledet"><div class="focus slim"><div class="lbl ${st}">${lbl}</div>
-    <h2><span class="c">${esc(tileCode(s))}</span>${esc(s.baslik)}</h2><div class="sub">${esc(p.baslik)}${p.ozet?" · "+esc(p.ozet):""}${s.kapi?" · sahaya çıkış onayı":""}</div>${body}</div></div>`;
+  return `<div class="focus slim"><div class="lbl ${st}">${lbl}</div>
+    <h2><span class="c">${esc(tileCode(s))}</span>${esc(s.baslik)}</h2><div class="sub">${esc(p.baslik)}${p.ozet?" · "+esc(p.ozet):""}${s.kapi?" · sahaya çıkış onayı":""}</div>${body}</div>`;
 }
 function workerTiles(w){
   const procs=[...(w.surecler||[])].sort((a,b)=>(a.kapandi?1:0)-(b.kapandi?1:0)||(a.tur==="giris"?-1:b.tur==="giris"?1:0));
@@ -361,9 +363,13 @@ function workerTiles(w){
     const stages=[...new Set(p.adimlar.map(s=>s.stage))];
     return `<div class="tproc"><div class="tph"><h2>${esc(p.baslik)}</h2><span>${esc(p.ozet||"")}${p.kapandi?` · ${tr(p.kapandi)} tarihinde tamamlandı`:` · ${pr.d} / ${pr.t} adım tamam`}</span></div>`+
       stages.map(sg=>{const ss=p.adimlar.filter(s=>s.stage===sg);const sel=ss.find(s=>key(w,p,s)===selK);
-        return `<div class="tsh">${names[sg]}<span>${ss.filter(closedStatus).length} / ${ss.length}</span></div><div class="tiles">${ss.map(s=>tileHtml(w,p,s,selK)).join("")}</div>${sel?tileDetail(w,p,sel):""}`;}).join("")+`</div>`;
+        return `<div class="tsh">${names[sg]}<span>${ss.filter(closedStatus).length} / ${ss.length}</span></div><div class="tiles">${ss.map(s=>tileHtml(w,p,s,selK)).join("")}</div>`;}).join("")+`</div>`;
   }).join("");
-  return `<div class="tilewrap">${out}<div class="tlegend"><span><i class="lg done"></i>Tamamlandı</span><span><i class="lg cur"></i>Şimdi yapılabilir</span><span><i class="lg lock"></i>Sırası gelmedi</span><span class="r"><button class="lnk" data-act="mode" data-m="list">Liste olarak gör</button></span></div></div>`;
+  const selX=all.find(x=>x.k===selK);
+  const sk=skippedSteps(w);
+  const warn=sk.length&&w.durum==="aktif"?`<div class="missing row skipwarn"><div><b>Tamamlanmadı, tamamlanması gerekiyor:</b> ${sk.map(x=>`<button class="lnk" data-act="tile" data-k="${key(w,x.p,x.s)}">${esc(tileCode(x.s))} ${esc(x.s.baslik)}</button>`).join(", ")}<div class="who">Bu adımlar atlanarak sonraki adımlar işaretlendi.</div></div></div>`:"";
+  const dlg=selX?`<div class="veil tveil" data-act="tileclose"><div class="dlg tdlg" role="dialog" aria-modal="true"><button class="tx" data-act="tileclose" aria-label="Kapat">${ic("x")}</button>${tileDetail(w,selX.p,selX.s)}</div></div>`:"";
+  return `<div class="tilewrap">${warn}${out}<div class="tlegend"><span><i class="lg done"></i>Tamamlandı</span><span><i class="lg cur"></i>Şimdi yapılabilir</span><span><i class="lg lock"></i>Sırası gelmedi</span><span><i class="lg skip"></i>Atlandı, eksik</span><span class="r"><button class="lnk" data-act="mode" data-m="list">Liste olarak gör</button></span></div></div>${dlg}`;
 }
 function workerInfo(w){
   const s=santiyeObj(w.sirket,w.is.santiye), K=w.kimlik;
@@ -641,7 +647,7 @@ function startProc(){
   const r=P.kur(w,PM.c);
   const np={id:uid(),tur:PM.k,baslik:P.baslik,baslangic:today(),cevaplar:PM.c,ozet:r.ozet,adimlar:r.adimlar,acan:me().ad};
   w.surecler.push(np);
-  save();closeModal();ROUTE.mode="next";ROUTE.sel=(np.adimlar.find(s=>stepState(np,s)==="cur")||{}).id;render();toast(P.baslik+" süreci açıldı.");
+  save();closeModal();ROUTE.mode="all";{const f=np.adimlar.find(s=>stepState(np,s)==="cur");ROUTE.tile=f?key(w,np,f):null;}render();toast(P.baslik+" süreci açıldı.");
 }
 const FINISH={
   santiye:(w,p)=>{if(p.cevaplar&&p.cevaplar.yeni)w.is.santiye=p.cevaplar.yeni;},

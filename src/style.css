@@ -388,3 +388,15 @@ body[data-co="akagac"] .toast button{color:#e0b789}
 .tlegend .lg{display:inline-block;width:12px;height:12px;margin-right:6px;vertical-align:-1px;border-radius:3px}
 .lg.done{background:#eef5ee;border:1px solid #9cc49f}.lg.cur{border:2px solid var(--acc)}.lg.lock{background:#f0f0f0;border:1px solid #ddd}
 @media print{.tiles{display:none}}
+
+.tveil{background:rgba(30,30,30,.28);backdrop-filter:blur(6px);-webkit-backdrop-filter:blur(6px);align-items:center}
+.tdlg{width:min(880px,100%);position:relative;max-height:calc(100vh - 80px);overflow:auto}
+.tdlg .focus{padding:30px 34px 32px}
+.tdlg .tx{position:absolute;top:14px;right:14px;color:var(--mute);padding:6px;border-radius:4px;display:flex}
+.tdlg .tx:hover{background:var(--bg)}
+.focus .missing{display:flex;gap:10px;align-items:flex-start;margin:0 0 18px}
+.focus .missing svg{flex:none;margin-top:2px}
+.tile.skip{border-color:#e0b65a;box-shadow:inset 0 3px #e0b65a;background:#fffaeb;color:inherit}.tile.skip .ti{color:var(--ink)}.tile.skip .k{color:#8a5a00}
+.tile .s .sk{color:#8a5a00;font-weight:600}
+.lg.skip{background:#fffaeb;border:1px solid #e0b65a}
+.skipwarn{margin:0 0 14px}.skipwarn .lnk{font-weight:400}
