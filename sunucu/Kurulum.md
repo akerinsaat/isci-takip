@@ -11,25 +11,54 @@ Uygulama ofisteki bir bilgisayarda çalışır. Aynı ağdaki herkes (özlük, m
 
 1. Bu klasörü sunucu bilgisayarına kopyalayın. Klasörde şunlar bulunmalı: `sunucu.py`, `Sunucuyu Başlat.bat`, `İşçi Takip.html` ve isteğe bağlı olarak `İşçi Belge Seti` klasörü. Word belgelerinin uygulamadan açılması için belge setinin bu klasörde durması gerekir.
 2. `Sunucuyu Başlat.bat` dosyasına çift tıklayın. Mac'te `Sunucuyu Başlat.command` dosyasını kullanın.
-3. İlk açılışta bir **ofis şifresi** sorulur. Bu şifreyi uygulamayı kullanacak kişilere verin.
+3. İlk açılışta bir **ofis şifresi** sorulur. Bu şifre yalnız kurulum ve her kişinin ilk girişi içindir.
 4. Pencerede iki adres yazar. "Ofisteki diğerleri" satırındaki adresi (ör. `http://192.168.1.20:8080`) çalışanların tarayıcısına yer imi olarak ekleyin.
 5. Windows güvenlik duvarı izin isterse "Özel ağlar" için izin verin.
+6. Adresi ilk kez açan yönetici ofis şifresiyle girer, kullanıcıları (ad, görev, şirketler) tanımlar ve kendi kişisel şifresini belirler.
 
 Pencere açık kaldığı sürece uygulama çalışır. Bilgisayar yeniden başlarsa dosyaya yeniden çift tıklamak yeterlidir. Otomatik başlaması için kısayolunu Windows'un Başlangıç klasörüne koyun.
+
+## Giriş ve kişisel şifreler
+
+- Herkes kendi adını seçip **kendi şifresiyle** girer. İşlemler bu kişinin adıyla damgalanır; başkasının adına işaret konamaz.
+- Bir kişi ilk kez girerken ofis şifresini yazar ve kendisine en az 8 karakterli bir şifre belirler.
+- Şifresini unutan kişi için yönetici, Kullanıcılar ekranındaki "Şifreyi sıfırla" düğmesini kullanır. Kişi bir sonraki girişte yine ofis şifresiyle girip yeni şifresini belirler.
+- Herkes Ayarlar > Hesabım bölümünden kendi şifresini değiştirebilir ve çıkış yapabilir.
+- Giriş 12 saat geçerlidir; sunucu yeniden başlasa da açık oturumlar korunur. Aynı bilgisayardan 5 dakikada 5, aynı kişi için 15 dakikada 10 hatalı denemeden sonra giriş geçici olarak kapanır.
+- Ofis şifresini değiştirmek için komut satırında `python sunucu.py --sifre` çalıştırın.
+
+## Yetki
+
+- Kullanıcı ve ayar değişikliği, işçi kaydı silme, yedekten geri yükleme ve bütün kayıtları silme yalnız **yönetici** kullanıcılar içindir. Bu kurallar sunucuda da denetlenir; yetkisiz değişiklik geri çevrilir ve işlem günlüğüne yazılır.
+- Herkes yalnız kendisine tanımlı şirketlerin işçilerini görür.
+- Tek seferde en çok 5 işçi kaydı silinebilir.
 
 ## Kayıtlar ve yedek
 
 - Bütün kayıtlar bu klasördeki `veri/kayitlar.json` dosyasındadır.
-- Sunucu her gün ilk değişiklikten önce `veri/yedek/` klasörüne bir yedek alır ve son 90 günü saklar.
+- Sunucu her değişiklikten önce yedek alır: günde bir yedek `veri/yedek/` klasöründe 90 gün, saatlik yedek `veri/yedek/saatlik/` klasöründe 7 gün saklanır.
+- Kimin ne zaman girdiği, hangi işçide neyi değiştirdiği ve geri çevrilen değişiklikler `veri/islem-gunlugu.txt` dosyasına yazılır.
 - `veri` klasörünü haftada bir harici bir diske ya da şirketin yedek alanına kopyalayın.
 - Hiçbir veri bu bilgisayarın dışına gönderilmez.
 
-## Şifre
+## Yedekten geri dönme
 
-- Şifreyi değiştirmek için komut satırında `python sunucu.py --sifre` çalıştırın.
-- Giriş 12 saat geçerlidir. Art arda 5 hatalı denemeden sonra o bilgisayardan giriş 5 dakika kapanır.
+En kolay yol uygulamanın içinden: yönetici Ayarlar > Yedek bölümünde **Sunucudaki yedekler** düğmesine basar, tarihi seçer ve onaylar. Bütün kullanıcılarda kayıtlar seçilen yedeğe döner; geri dönmeden önceki durum da ayrıca yedeklenir.
+
+Uygulama açılmıyorsa elle:
+
+1. Sunucu penceresini kapatın.
+2. `veri/kayitlar.json` dosyasını başka bir yere taşıyın (silmeyin).
+3. `veri/yedek/` ya da `veri/yedek/saatlik/` içinden istediğiniz dosyayı `veri` klasörüne kopyalayın ve adını `kayitlar.json` yapın.
+4. Sunucuyu yeniden başlatın. Sunucu dosyanın dışarıdan değiştiğini görür ve bütün kullanıcıların ekranındaki kayıtları bu dosyayla değiştirir.
+
+`kayitlar.json` bozulmuş ya da boşsa sunucu açılmaz ve pencerede ne yapılacağını yazar; bu durumda yukarıdaki adımlarla son sağlam yedeğe dönün.
+
+## Disk dolarsa
+
+Diskte yer kalmazsa sunucu kaydı reddeder ve uygulamanın alt köşesinde kırmızı "Kaydedilmedi" yazar. Değişiklikler o tarayıcıda bekler; yer açılınca kendiliğinden gönderilir. O sırada tarayıcı sekmesini kapatmayın.
 
 ## Güvenlik
 
 - Sunucu yalnızca ofis ağında kullanılmalıdır. Modem üzerinden internete açmayın (port yönlendirme yapmayın).
-- Ofis dışından erişim gerekirse ya da kiralık sunucuya geçilirse, HTTPS ve kişiye özel şifre eklenerek ayrıca kurulmalıdır.
+- Bağlantı şifrelenmemiştir (HTTP). Ofis ağı dışından erişim gerekirse ya da kiralık sunucuya geçilirse HTTPS eklenerek ayrıca kurulmalıdır.
