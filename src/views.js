@@ -98,15 +98,15 @@ function sideNav(){
   const u=me(), co=curCo(), q=myQueue().length, late=coLate(co).length, v=ROUTE.v==="worker"||ROUTE.v==="new"?"workers":ROUTE.v;
   const b=(id,icn,t,badge,cls="")=>`<button class="${v===id?"on":""}" data-act="nav" data-v="${id}">${ic(icn)}<span class="tx">${t}</span>${badge?`<span class="b ${cls}">${badge}</span>`:""}</button>`;
   return `<nav class="side">
-    ${b("inbox","inbox","Bana düşenler",q||"")}
+    ${b("inbox","inbox","Bana düşen",q||"")}
     ${b("workers","users","İşçiler","")}
     ${b("due","cal","Süreler",late||"","late")}
     ${b("sites","site","Şantiyeler","")}
     ${b("docs","doc","Belge seti","")}
     <div class="h">Yönetim</div>
     ${u.yonetici?b("users","shield","Kullanıcılar",""):""}
-    ${b("settings","gear","Ayarlar ve yedek","")}
-    <div class="foot">${SHARED.state==="ok"?`Ortak kayıt: ${esc(SHARED.name)}<br>${SHARED.err?`<span class="due late">Yazılamadı, tekrar denenecek</span>`:`Son eşitleme ${SHARED.last}`}`:DB.ornek?"Örnek verilerle çalışıyorsunuz. Kişiler ve numaralar uydurmadır; Ayarlar’dan silebilirsiniz.":"Kayıtlar yalnız bu bilgisayarda tutulur. Haftada bir yedek alın."}</div>
+    ${b("settings","gear","Ayarlar","")}
+    <div class="foot" title="${SHARED.state==="ok"?esc("Ortak kayıt: "+SHARED.name+" · son eşitleme "+SHARED.last):DB.ornek?"Örnek verilerle çalışıyorsunuz":"Kayıtlar bu bilgisayarda"}"><span class="sy ${SHARED.state==="ok"?(SHARED.err?"err":"ok"):DB.ornek?"demo":""}"></span>${SHARED.state==="ok"?(SHARED.err?"Yazılamadı":"Eşitlendi"):DB.ornek?"Örnek":"Yerel"}</div>
   </nav>`;
 }
 
@@ -176,7 +176,7 @@ function evrakCard(w,p,s){
   return `<div class="focus">
     <div class="lbl">${closedStatus(s)?"Tamamlandı":"İşe başlama"} · ${ROLES[stepOwner(s)]}</div>
     <h2><span class="c">Evrak</span>İşe başlama evrakları</h2>
-    <div class="sub">${esc(fullName(w))} · ${D.done} / ${D.req} zorunlu belge tamam${D.eksik.length?` · eksik: ${D.eksik.map(e=>esc(e.ad)).join(", ")}`:""}</div>
+    <div class="sub">${esc(fullName(w))} · ${D.done} / ${D.req} zorunlu belge tamam${D.eksik.length?` · ${D.eksik.length>3?D.eksik.length+" belge eksik":"eksik: "+D.eksik.map(e=>esc(e.ad)).join(", ")}`:""}</div>
     <div class="evlist">${rows}</div>
     ${p.kapandi||closedStatus(s)?"":`<div class="more">${D.eksik.length?`<button class="lnk mute" data-act="done" data-k="${k}">Eksiklerle birlikte tamamlandı say</button>`:""}</div>`}
   </div>`;
@@ -280,15 +280,27 @@ function viewWorker(){
   if(mode==="all")body=workerTiles(w);
   else if(mode==="list")body=workerAll(w);
   else body=workerInfo(w);
-  const done=g?procProgress(g):{d:0,t:0};
-  return `<div class="bc"><button data-act="nav" data-v="workers">İşçiler</button> › ${esc(fullName(w))}</div>
-  <div class="box"><div class="whead"><span class="ph">${esc(initials(fullName(w)))}</span>
-    <div><h1>${esc(fullName(w))}</h1><div class="meta"><span>${esc(w.is.gorev)}</span><span>${esc(santiyeAdi(w.sirket,w.is.santiye))}</span><span>${w.kararlar.sozlesme} ${DOCS[w.kararlar.sozlesme]}</span><span>İlk çalışma ${tr(w.is.baslama)}</span>${w.sirket!==DB.aktif?`<span>${co.ad}</span>`:""}</div></div>
-    <div class="rt"><b class="${h.c==="late"?"due late":""}">${h.t}</b>${g&&!onSite(w)?`${done.d} / ${done.t} adım tamam`:h.s}${!onSite(w)?segBar(g):""}</div></div></div>
-  ${(()=>{const m=missingInfo(w);return m.length&&w.durum==="aktif"?`<div class="missing row"><div><b>Eksik bilgi:</b> ${m.map(x=>x.ad).join(", ")}</div><button class="btn" data-act="editw">Bilgileri tamamla</button></div>`:"";})()}
-  <div class="bar"><div class="segsel"><button class="${mode==="all"||mode==="list"?"on":""}" data-act="mode" data-m="all">Adım kartları (${nAll})</button><button class="${mode==="info"?"on":""}" data-act="mode" data-m="info">Bilgiler</button></div>
-    <div class="r">${w.durum==="aktif"?`<button class="btn" data-act="procmenu">${ic("plus")} Yeni süreç</button>`:""}<button class="btn" data-act="print">${ic("print")} Föyü yazdır</button></div></div>
-  ${body}`;
+  const done=g?procProgress(g):{d:0,t:0}, D=evrakDurum(w), m=missingInfo(w);
+  const chip=(a,b,cls="")=>`<span class="chip ${cls}">${a}${b?` <b>${b}</b>`:""}</span>`;
+  return `<div class="wsplit">${workerListPane(w)}<div class="wmain">
+  <div class="whd"><div><h1>${esc(fullName(w))}</h1><div class="sub">${esc(w.is.gorev||"Görev girilmedi")} · ${esc(santiyeAdi(w.sirket,w.is.santiye))}${w.sirket!==DB.aktif?" · "+co.ad:""}</div></div>
+    <div class="r"><button class="btn" data-act="print">${ic("print",16)} Föy</button><button class="btn" data-act="editw">${ic("edit",16)} Düzenle</button>${w.durum==="aktif"?`<button class="btn p" data-act="procmenu">${ic("plus",16)} Yeni süreç</button>`:""}</div></div>
+  <div class="chips">${chip("Sözleşme",w.kararlar.sozlesme)}${chip("İlk çalışma",tr(w.is.baslama)||"—")}${chip("T.C.",maskTc(w.kimlik.tc))}${chip(h.t,"",h.c==="late"?"late":"")}${g&&!onSite(w)?chip("Tamamlanan",`${done.d} / ${done.t}`):""}
+    ${D.eksik.length&&w.durum==="aktif"?chip("Eksik evrak: "+D.eksik.map(e=>esc(e.ad)).join(", "),"","warn"):""}
+    ${m.length&&w.durum==="aktif"?`<button class="chip warn" data-act="editw">Eksik bilgi: ${m.map(x=>x.ad).join(", ")}</button>`:""}</div>
+  <div class="bar"><div class="segsel"><button class="${mode==="all"||mode==="list"?"on":""}" data-act="mode" data-m="all">Adım kartları</button><button class="${mode==="info"?"on":""}" data-act="mode" data-m="info">Bilgiler</button></div><div class="r">${nAll} adım</div></div>
+  ${body}</div></div>`;
+}
+function workerListPane(cur){
+  const co=cur.sirket, f=(UI.wq||"").toLocaleLowerCase("tr");
+  const list=DB.isciler.filter(w=>w.sirket===co&&(w.durum==="aktif"||w.id===cur.id)).sort((a,b)=>fullName(a).localeCompare(fullName(b),"tr"));
+  return `<aside class="wlist"><div class="wlh"><div class="wsr">${ic("search",15)}<input placeholder="İşçi ara" data-input="wfilter" value="${esc(UI.wq||"")}"></div><button class="btn p sq" data-act="new" title="Yeni işçi">${ic("plus",16)}</button></div>
+    <div class="wli">${list.map(w=>{const g=(w.surecler||[]).find(p=>p.tur==="giris"),pr=g?procProgress(g):{d:0,t:1},pc=Math.round(100*pr.d/Math.max(pr.t,1)),D=evrakDurum(w),late=lateSteps(w).length;
+      const hide=f&&!fullName(w).toLocaleLowerCase("tr").includes(f);
+      return `<button class="wit ${w.id===cur.id?"on":""}${hide?" hidden":""}" data-act="open" data-id="${w.id}" data-n="${esc(fullName(w).toLocaleLowerCase("tr"))}">
+        <span class="l1"><b>${esc(fullName(w))}</b><span class="pc">%${pc}</span></span>
+        <span class="l2"><span>${esc(w.is.gorev||"—")}</span>${late?`<span class="late">${late} süre geçti</span>`:D.eksik.length&&!onSite(w)?`<span class="warn">${D.eksik.length} evrak eksik</span>`:""}</span>
+        <span class="pr"><i style="width:${pc}%"></i></span></button>`;}).join("")}</div></aside>`;
 }
 function workerNext(w){
   const u=me(), open=openSteps(w);
@@ -350,9 +362,10 @@ function tileHtml(w,p,s,selK){
     :s.eylem==="evrak"?(()=>{const D=evrakDurum(w);return `<span>${D.done} / ${D.req}</span>`;})()
     :st==="cur"?(early?`<span>${shortDate(s.enGec)} sonrası</span>`:`<span>Şimdi</span>`)
     :st==="lock"?`<span>sırası gelmedi</span>`:"";
+  const sub=st==="done"?`${shortDate(s.tarih)}${s.kisi?" · "+esc(initials(s.kisi)):""}`:st==="na"?"gerekmedi":s.eylem==="evrak"?(()=>{const D=evrakDurum(w);return `${D.done} / ${D.req} belge`;})():skip?"eksik kaldı":st==="cur"?(early?shortDate(s.enGec)+" sonrası":"Şimdi"):"bekliyor";
   return `<button class="tile ${st}${early?" early":""}${skip?" skip":""}${k===selK?" sel":""}" data-act="tile" data-k="${k}" title="${esc(s.baslik)}">
-    <span class="ti">${esc(s.baslik)}</span><span class="su">${ROLES[stepOwner(s)]}${s.opsiyonel?" · gerekiyorsa":""}</span>${due}
-    <span class="ft"><span class="k">${esc(tileCode(s))}</span><span class="s">${skip?`<span class="sk">eksik</span>`:""}${stat}</span></span></button>`;
+    <span class="tt"><span class="k">${esc(tileCode(s))}</span><span class="dot">${st==="done"?ic("check",12):st==="na"?ic("x",11):""}</span></span>
+    <span class="ti">${esc(s.baslik)}</span>${due}<span class="su">${st==="done"||st==="na"?"":ROLES[stepOwner(s)]+" · "}<span class="sx">${sub}</span></span></button>`;
 }
 function tileDetail(w,p,s){
   const st=stepState(p,s), k=key(w,p,s);
@@ -380,9 +393,11 @@ function workerTiles(w){
   const out=procs.map(p=>{
     const names=STAGE_NAMES[p.tur]||STAGE_NAMES._, pr=procProgress(p);
     const stages=[...new Set(p.adimlar.map(s=>s.stage))];
-    return `<div class="tproc"><div class="tph"><h2>${esc(p.baslik)}</h2><span>${esc(p.ozet||"")}${p.kapandi?` · ${tr(p.kapandi)} tarihinde tamamlandı`:` · ${pr.d} / ${pr.t} adım tamam`}</span></div>`+
+    const sbar=`<div class="stp">${stages.map((sg,i)=>{const ss=p.adimlar.filter(s=>s.stage===sg&&!s.opsiyonel),dn=ss.filter(closedStatus).length,full=dn===ss.length,on=!full&&stages.slice(0,i).every(x=>p.adimlar.filter(s=>s.stage===x&&!s.opsiyonel).every(closedStatus));
+      return `<a class="${full?"full":on?"on":""}" href="#st-${p.id}-${sg}"><i>${full?ic("check",13):i+1}</i><span>${names[sg]}<small>${dn} / ${ss.length} tamam</small></span></a>`;}).join("")}</div>`;
+    return `<div class="tproc"><div class="tph"><h2>${esc(p.baslik)}</h2><span>${esc(p.ozet||"")}${p.kapandi?` · ${tr(p.kapandi)} tarihinde tamamlandı`:` · ${pr.d} / ${pr.t} adım tamam`}</span></div>${p.kapandi?"":sbar}`+
       stages.map(sg=>{const ss=p.adimlar.filter(s=>s.stage===sg);const sel=ss.find(s=>key(w,p,s)===selK);
-        return `<div class="tsh">${names[sg]}<span>${ss.filter(closedStatus).length} / ${ss.length}</span></div><div class="tiles">${ss.map(s=>tileHtml(w,p,s,selK)).join("")}</div>`;}).join("")+`</div>`;
+        return `<div class="tsh" id="st-${p.id}-${sg}">${names[sg]}<span>${ss.filter(closedStatus).length} / ${ss.length}</span></div><div class="tiles">${ss.map(s=>tileHtml(w,p,s,selK)).join("")}</div>`;}).join("")+`</div>`;
   }).join("");
   const selX=all.find(x=>x.k===selK);
   const sk=skippedSteps(w);

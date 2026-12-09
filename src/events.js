@@ -138,6 +138,7 @@ document.addEventListener("click",e=>{
 });
 document.addEventListener("change",e=>{if(e.target.matches("[data-restore]"))readFile(e.target);});
 document.addEventListener("input",e=>{
+  if(e.target.dataset.input==="wfilter"){UI.wq=e.target.value;const q=UI.wq.trim().toLocaleLowerCase("tr");document.querySelectorAll(".wit").forEach(b=>b.classList.toggle("hidden",!!q&&!b.dataset.n.includes(q)));return;}
   if(e.target.dataset.input!=="search")return;
   const q=e.target.value.trim().toLocaleLowerCase("tr"), box=$("#sres");
   if(!q){box.innerHTML="";return;}
