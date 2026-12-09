@@ -375,6 +375,38 @@ body[data-co="akagac"] .toast button{color:#e0b789}
   .docs{columns:1}
 }
 
+/* Adım kartları */
+.tproc{margin-bottom:26px}
+.tph{display:flex;align-items:baseline;gap:12px;margin:4px 0 2px}
+.tph h2{margin:0;font-size:16px;font-weight:600}.tph span{color:var(--mute);font-size:13px}
+.tsh{display:flex;align-items:baseline;gap:10px;margin:16px 0 8px;font-weight:600;font-size:13.5px;color:#333}
+.tsh span{font-weight:400;color:#888}
+.tiles{display:grid;grid-template-columns:repeat(auto-fill,158px);gap:12px}
+.tile{all:unset;box-sizing:border-box;width:158px;height:158px;background:#fff;border:1px solid var(--line);border-radius:8px;padding:14px;display:flex;flex-direction:column;box-shadow:0 1px 2px rgba(0,0,0,.04);cursor:pointer;text-align:left;transition:border-color .12s,box-shadow .12s}
+.tile:hover{border-color:#bdbdbd;box-shadow:0 3px 10px rgba(0,0,0,.07)}
+.tile:focus-visible{outline:2px solid var(--ink);outline-offset:2px}
+.tile .ti{font-weight:600;line-height:1.3;font-size:14px;display:-webkit-box;-webkit-line-clamp:3;-webkit-box-orient:vertical;overflow:hidden}
+.tile .su{color:#777;font-size:12.5px;margin-top:3px}
+.tile .su.due{color:#777}.tile .su.due.soon{color:#8a5a00}.tile .su.due.late{color:#b4261a;font-weight:600}
+.tile .ft{margin-top:auto;display:flex;align-items:flex-end;justify-content:space-between;gap:6px}
+.tile .k{font-family:'Barlow Condensed','Segoe UI',sans-serif;font-weight:700;font-size:30px;line-height:1;color:var(--ink)}
+.tile .s{font-size:12px;color:#777;text-align:right;display:flex;flex-direction:column;align-items:flex-end;gap:2px}
+.tile .s svg{width:14px;height:14px}
+.tile.done{background:#eef5ee;border-color:#cfe3cf}.tile.done .k,.tile.done .s{color:#2f6b3a}
+.tile.na{background:#f5f5f2;border-color:#e2e2dc}.tile.na .k{color:#9a9a8f}.tile.na .ti{color:#777}
+.tile.cur{border-color:var(--acc);box-shadow:inset 0 3px var(--acc)}.tile.cur .s{color:var(--acc-ink);font-weight:600}
+.tile.cur.early{border-color:#d8c8b8;box-shadow:inset 0 3px #d8c8b8}.tile.cur.early .s{color:#8a5a00;font-weight:400}
+.tile.lock,.tile.off{background:#f7f7f7;color:#9a9a9a}.tile.lock .ti,.tile.off .ti{color:#8a8a8a}.tile.lock .k,.tile.off .k{color:#b5b5b5}
+.tile.sel{outline:2px solid var(--ink);outline-offset:2px}
+.tiledet{margin-top:14px;position:relative}
+.tiledet .focus{padding:24px 28px 26px}
+.focus.slim .lbl.done{color:#2f6b3a}.focus.slim .lbl.na,.focus.slim .lbl.lock,.focus.slim .lbl.off{color:var(--mute)}
+.tlegend{display:flex;gap:22px;color:#666;font-size:12.5px;margin-top:6px;align-items:center}
+.tlegend .r{margin-left:auto}
+.tlegend .lg{display:inline-block;width:12px;height:12px;margin-right:6px;vertical-align:-1px;border-radius:3px}
+.lg.done{background:#eef5ee;border:1px solid #9cc49f}.lg.cur{border:2px solid var(--acc)}.lg.lock{background:#f0f0f0;border:1px solid #ddd}
+@media print{.tiles{display:none}}
+
 </style>
 </head>
 <body data-co="aker">
@@ -1217,7 +1249,8 @@ function viewWorker(){
   const nAll=(w.surecler||[]).reduce((a,p)=>a+p.adimlar.length,0);
   let body="";
   if(mode==="next")body=workerNext(w);
-  else if(mode==="all")body=workerAll(w);
+  else if(mode==="all")body=workerTiles(w);
+  else if(mode==="list")body=workerAll(w);
   else body=workerInfo(w);
   const done=g?procProgress(g):{d:0,t:0};
   return `<div class="bc"><button data-act="nav" data-v="workers">İşçiler</button> › ${esc(fullName(w))}</div>
@@ -1225,7 +1258,7 @@ function viewWorker(){
     <div><h1>${esc(fullName(w))}</h1><div class="meta"><span>${esc(w.is.gorev)}</span><span>${esc(santiyeAdi(w.sirket,w.is.santiye))}</span><span>${w.kararlar.sozlesme} ${DOCS[w.kararlar.sozlesme]}</span><span>İlk çalışma ${tr(w.is.baslama)}</span>${w.sirket!==DB.aktif?`<span>${co.ad}</span>`:""}</div></div>
     <div class="rt"><b class="${h.c==="late"?"due late":""}">${h.t}</b>${g&&!onSite(w)?`${done.d} / ${done.t} adım tamam`:h.s}${!onSite(w)?segBar(g):""}</div></div></div>
   ${(()=>{const m=missingInfo(w);return m.length&&w.durum==="aktif"?`<div class="missing row"><div><b>Eksik bilgi:</b> ${m.map(x=>x.ad).join(", ")}</div><button class="btn" data-act="editw">Bilgileri tamamla</button></div>`:"";})()}
-  <div class="bar"><div class="segsel"><button class="${mode==="next"?"on":""}" data-act="mode" data-m="next">Sıradaki adım</button><button class="${mode==="all"?"on":""}" data-act="mode" data-m="all">Tüm adımlar (${nAll})</button><button class="${mode==="info"?"on":""}" data-act="mode" data-m="info">Bilgiler</button></div>
+  <div class="bar"><div class="segsel"><button class="${mode==="next"?"on":""}" data-act="mode" data-m="next">Sıradaki adım</button><button class="${mode==="all"||mode==="list"?"on":""}" data-act="mode" data-m="all">Adım kartları (${nAll})</button><button class="${mode==="info"?"on":""}" data-act="mode" data-m="info">Bilgiler</button></div>
     <div class="r">${w.durum==="aktif"?`<button class="btn" data-act="procmenu">${ic("plus")} Yeni süreç</button>`:""}<button class="btn" data-act="print">${ic("print")} Föyü yazdır</button></div></div>
   ${body}`;
 }
@@ -1268,6 +1301,59 @@ function workerAll(w){
           return `<tr class="${cls}" ${st==="cur"&&!p.kapandi?`data-act="wsel" data-s="${s.id}"`:""}><td class="code">${s.kod||"—"}</td><td>${esc(s.baslik)}${s.kapi?'<span class="gatemark">sahaya çıkış onayı</span>':""}${s.opsiyonel?'<span class="opt">gerekiyorsa</span>':""}</td><td class="who">${ROLES[stepOwner(s)]}</td><td>${dueCell(s)}</td><td>${statusCell(p,s)}${undo}</td></tr>`;}).join("");}).join("");
   }).join("");
   return `<div class="box"><table class="t"><thead><tr><th style="width:70px">Belge</th><th>Adım</th><th style="width:170px">Sorumlu</th><th style="width:120px">Son gün</th><th style="width:230px">Durum</th></tr></thead><tbody>${rows}</tbody></table></div>`;
+}
+/* ---------------- Adım kartları (Fiori karoları) ---------------- */
+const TILE_WORD=[[/^SGK/,"SGK"],[/^Sözleşme türü/,"Karar"],[/sağlık muayenesi/i,"Sağlık"],[/^Avukat/,"Avukat"],[/bankadan ödenmesi/,"Ödeme"],[/^Kesinti/,"Kesinti"],[/^Kolluğa/,"Haber"],[/^İlk yardım/,"İlk yardım"],[/^Tehlike/,"Tehlike"],[/^Yeni şirkette/,"Devir"],[/^Özlük dosyası/,"Kapanış"],[/bitişi$/,"Bitiş"],[/talebi$/,"Talep"]];
+function tileCode(s){
+  if(s.kod)return s.kod;
+  const b=s.baslik||"";const m=TILE_WORD.find(([r])=>r.test(b));
+  return m?m[1]:(b.split(/\s+/)[0]||"—");
+}
+function tileHtml(w,p,s,selK){
+  const st=p.kapandi&&!closedStatus(s)?"off":stepState(p,s), k=key(w,p,s);
+  const early=st==="cur"&&s.enGec&&daysLeft(s.enGec)>0;
+  const d=s.son&&!closedStatus(s)?daysLeft(s.son):null;
+  const due=d===null||st==="off"?"":`<div class="su due ${d<0?"late":d<=3?"soon":""}">${d<0?"süresi geçti · ":"son gün "}${shortDate(s.son)}</div>`;
+  const stat=st==="done"?`${ic("check",14)}<span>${shortDate(s.tarih)}${s.kisi?" · "+esc(initials(s.kisi)):""}</span>`
+    :st==="na"?`<span>gerekmedi</span>`
+    :st==="cur"?(early?`<span>${shortDate(s.enGec)} sonrası</span>`:`<span>Şimdi</span>`)
+    :st==="lock"?ic("lock",14):"";
+  return `<button class="tile ${st}${early?" early":""}${k===selK?" sel":""}" data-act="tile" data-k="${k}" title="${esc(s.baslik)}">
+    <span class="ti">${esc(s.baslik)}</span><span class="su">${ROLES[stepOwner(s)]}${s.opsiyonel?" · gerekiyorsa":""}</span>${due}
+    <span class="ft"><span class="k">${esc(tileCode(s))}</span><span class="s">${stat}</span></span></button>`;
+}
+function tileDetail(w,p,s){
+  const st=stepState(p,s), k=key(w,p,s);
+  if(st==="cur"&&!p.kapandi)return `<div class="box tiledet">${focusCard(w,p,s)}</div>`;
+  const lastDone=[...p.adimlar].filter(closedStatus).sort((a,b)=>(b.kayit||"").localeCompare(a.kayit||""))[0];
+  const doc=s.kod&&DOCS[s.kod]?`<a class="btn" href="${docHref(w.sirket,s.kod)}" target="_blank" rel="noopener">${ic("print",16)} Belgeyi aç</a>`:"";
+  let lbl,body;
+  if(st==="done"||st==="na"){
+    lbl=st==="done"?"Tamamlandı":"Bu işçi için gerekmedi";
+    body=`<div class="facts"><div><small>Tarih</small>${tr(s.tarih)}${s.saat?" · "+esc(s.saat):""}</div><div><small>İşaretleyen</small>${esc(s.kisi||"—")}${s.kisiRol?`<span class="who"> · ${ROLES[s.kisiRol]||""}</span>`:""}</div>${s.not?`<div><small>Not</small>${esc(s.not)}</div>`:""}</div>
+      <div class="acts">${doc}${lastDone&&lastDone.id===s.id&&!p.kapandi&&s.kayit?`<button class="btn" data-act="undo" data-k="${k}">Geri al</button>`:""}</div>`;
+  }else{
+    const prev=p.adimlar.filter(o=>o.g<s.g&&!closedStatus(o)&&!o.opsiyonel);
+    lbl=p.kapandi?"Süreç kapandı":"Sırası gelmedi · "+ROLES[stepOwner(s)];
+    body=`<p class="todo">${s.ne}</p>${prev.length&&!p.kapandi?`<div class="early">${ic("lock",16)} Önce şu adımlar bitmeli: ${prev.map(o=>`<b>${esc(tileCode(o))}</b> ${esc(o.baslik)}`).join(", ")}</div>`:""}<div class="acts">${doc}</div>`;
+  }
+  return `<div class="box tiledet"><div class="focus slim"><div class="lbl ${st}">${lbl}</div>
+    <h2><span class="c">${esc(tileCode(s))}</span>${esc(s.baslik)}</h2><div class="sub">${esc(p.baslik)}${p.ozet?" · "+esc(p.ozet):""}${s.kapi?" · sahaya çıkış onayı":""}</div>${body}</div></div>`;
+}
+function workerTiles(w){
+  const procs=[...(w.surecler||[])].sort((a,b)=>(a.kapandi?1:0)-(b.kapandi?1:0)||(a.tur==="giris"?-1:b.tur==="giris"?1:0));
+  let selK=ROUTE.tile;
+  const all=procs.flatMap(p=>p.adimlar.map(s=>({p,s,k:key(w,p,s)})));
+  if(!all.some(x=>x.k===selK))selK=null;
+  ROUTE.tile=selK;
+  const out=procs.map(p=>{
+    const names=STAGE_NAMES[p.tur]||STAGE_NAMES._, pr=procProgress(p);
+    const stages=[...new Set(p.adimlar.map(s=>s.stage))];
+    return `<div class="tproc"><div class="tph"><h2>${esc(p.baslik)}</h2><span>${esc(p.ozet||"")}${p.kapandi?` · ${tr(p.kapandi)} tarihinde tamamlandı`:` · ${pr.d} / ${pr.t} adım tamam`}</span></div>`+
+      stages.map(sg=>{const ss=p.adimlar.filter(s=>s.stage===sg);const sel=ss.find(s=>key(w,p,s)===selK);
+        return `<div class="tsh">${names[sg]}<span>${ss.filter(closedStatus).length} / ${ss.length}</span></div><div class="tiles">${ss.map(s=>tileHtml(w,p,s,selK)).join("")}</div>${sel?tileDetail(w,p,sel):""}`;}).join("")+`</div>`;
+  }).join("");
+  return `<div class="tilewrap">${out}<div class="tlegend"><span><i class="lg done"></i>Tamamlandı</span><span><i class="lg cur"></i>Şimdi yapılabilir</span><span><i class="lg lock"></i>Sırası gelmedi</span><span class="r"><button class="lnk" data-act="mode" data-m="list">Liste olarak gör</button></span></div></div>`;
 }
 function workerInfo(w){
   const s=santiyeObj(w.sirket,w.is.santiye), K=w.kimlik;
@@ -1645,6 +1731,7 @@ function completeStep(k,durum,tarih,not){
   checkProcClose(w,p);save();UI.form=null;
   if(ROUTE.v==="inbox"){const nq=myQueue().map(x=>key(x.w,x.p,x.s));ROUTE.sel=nq[Math.min(idx,nq.length-1)]||null;}
   else ROUTE.sel=null;
+  if(ROUTE.v==="worker"&&ROUTE.mode==="all"){const nx=openSteps(w).find(x=>x.p.id===p.id)||openSteps(w)[0];ROUTE.tile=nx?key(nx.w,nx.p,nx.s):null;}
   render();
   toast(s.kapi?"Sahaya çıkış onaylandı. İşçi çalışmaya başlayabilir.":`${s.kod?s.kod+" · ":""}${s.baslik} kaydedildi.`,k);
 }
@@ -1654,7 +1741,7 @@ function undoStep(k){
   if(p.tur==="ayrilis"&&w.durum==="ayrildi"){w.durum="aktif";delete w.ayrilis;}
   s.durum="bekliyor";s.tarih="";s.kisi="";s.kisiId="";s.kisiRol="";s.saat="";s.kayit="";s.not="";p.kapandi=null;
   save();document.querySelectorAll(".toast").forEach(x=>x.remove());
-  if(ROUTE.v==="inbox")ROUTE.sel=k;else if(ROUTE.v==="worker"){ROUTE.sel=s.id;}
+  if(ROUTE.v==="inbox")ROUTE.sel=k;else if(ROUTE.v==="worker"){ROUTE.sel=s.id;ROUTE.tile=k;}
   render();
 }
 function readFile(input){
@@ -1689,6 +1776,7 @@ document.addEventListener("click",e=>{
     case "wf":ROUTE.f=el.dataset.f;render();break;
     case "qsel":ROUTE.sel=el.dataset.k;UI.form=null;render();break;
     case "mode":ROUTE.mode=el.dataset.m;render();break;
+    case "tile":ROUTE.tile=ROUTE.tile===el.dataset.k?null:el.dataset.k;UI.form=null;render();{const d=document.querySelector(".tiledet");if(d&&ROUTE.tile)d.scrollIntoView({block:"nearest",behavior:"smooth"});}break;
     case "wsel":ROUTE.mode="next";ROUTE.sel=el.dataset.s;UI.form=null;render();window.scrollTo(0,0);break;
     case "done":completeStep(el.dataset.k,"tamam");break;
     case "formopen":UI.form=el.dataset.k;render();{const n=$("#fNote");if(n)n.focus();}break;
