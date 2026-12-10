@@ -2005,22 +2005,20 @@ function workerTiles(w){
   const all=procs.flatMap(p=>p.adimlar.map(s=>({p,s,k:key(w,p,s)})));
   if(!all.some(x=>x.k===selK))selK=null;
   ROUTE.tile=selK;
-  UI.acik=UI.acik||{};
   const out=procs.map(p=>{
     const names=STAGE_NAMES[p.tur]||STAGE_NAMES._, pr=procProgress(p);
     const stages=[...new Set(p.adimlar.map(s=>s.stage))];
-    const body=p.kapandi&&!UI.acik[p.id]?`<button class="lnk sall" data-act="sacik" data-id="${p.id}">Adımları göster</button>`:stages.map(sg=>{
-      const ss=p.adimlar.filter(s=>s.stage===sg), acik=ss.filter(s=>!closedStatus(s)), kapali=ss.filter(closedStatus), ak=p.id+"|"+sg;
-      const doneRows=kapali.length?(UI.acik[ak]||!acik.length&&false?kapali.map(s=>stepRow(w,p,s,selK)).join("")+`<button class="sfold" data-act="sacik" data-id="${ak}">Tamamlananları gizle</button>`
-        :`<button class="sfold" data-act="sacik" data-id="${ak}">${ic("check",13)} ${kapali.length} adım tamamlandı <span>Göster</span></button>`):"";
-      return `<div class="sstage"><div class="ssh">${names[sg]}<span>${kapali.length} / ${ss.length}</span></div>${acik.map(s=>stepRow(w,p,s,selK)).join("")}${doneRows}</div>`;}).join("");
-    return `<section class="sproc"><div class="sph"><h2>${esc(p.baslik)}</h2><span>${p.kapandi?`${gunAy(p.kapandi)} tamamlandı`:`${pr.d} / ${pr.t}`}</span>${p.kapandi?"":`<div class="spbar"><i style="width:${pr.t?Math.round(pr.d/pr.t*100):0}%"></i></div>`}</div>${body}</section>`;
+    const sbar=`<div class="stp">${stages.map((sg,i)=>{const ss=p.adimlar.filter(s=>s.stage===sg&&!s.opsiyonel),dn=ss.filter(closedStatus).length,full=dn===ss.length,on=!full&&stages.slice(0,i).every(x=>p.adimlar.filter(s=>s.stage===x&&!s.opsiyonel).every(closedStatus));
+      return `<a class="${full?"full":on?"on":""}" href="#st-${p.id}-${sg}"><i>${full?ic("check",13):i+1}</i><span>${names[sg]}<small>${dn} / ${ss.length} tamam</small></span></a>`;}).join("")}</div>`;
+    return `<div class="tproc"><div class="tph"><h2>${esc(p.baslik)}</h2><span>${esc(p.ozet||"")}${p.kapandi?`, ${tr(p.kapandi)} tarihinde tamamlandı`:`, ${pr.d} / ${pr.t} adım tamam`}</span></div>${p.kapandi?"":sbar}`+
+      stages.map(sg=>{const ss=p.adimlar.filter(s=>s.stage===sg);const sel=ss.find(s=>key(w,p,s)===selK);
+        return `<div class="tsh" id="st-${p.id}-${sg}">${names[sg]}<span>${ss.filter(closedStatus).length} / ${ss.length}</span></div><div class="tiles">${ss.map(s=>tileHtml(w,p,s,selK)).join("")}</div>`;}).join("")+`</div>`;
   }).join("");
   const selX=all.find(x=>x.k===selK);
   const sk=skippedSteps(w);
-  const warn=sk.length&&w.durum==="aktif"?`<div class="swarn">${ic("alert",15)} <b>Atlanan adım:</b> ${sk.map(x=>`<button class="lnk" data-act="tile" data-k="${key(w,x.p,x.s)}">${esc(tileCode(x.s))} ${esc(x.s.baslik)}</button>`).join(", ")}</div>`:"";
+  const warn=sk.length&&w.durum==="aktif"?`<div class="missing row skipwarn"><div><b>Tamamlanmadı, tamamlanması gerekiyor:</b> ${sk.map(x=>`<button class="lnk" data-act="tile" data-k="${key(w,x.p,x.s)}">${esc(tileCode(x.s))} ${esc(x.s.baslik)}</button>`).join(", ")}<div class="who">Bu adımlar atlanarak sonraki adımlar işaretlendi.</div></div></div>`:"";
   const dlg=selX?`<div class="veil tveil" data-act="tileclose"><div class="dlg tdlg" role="dialog" aria-modal="true"><button class="tx" data-act="tileclose" aria-label="Kapat">${ic("x")}</button>${tileDetail(w,selX.p,selX.s)}</div></div>`:"";
-  return `<div class="steps">${warn}${out}</div>${dlg}`;
+  return `<div class="tilewrap">${warn}${out}<div class="tlegend"><span><i class="lg done"></i>Tamamlandı</span><span><i class="lg cur"></i>Şimdi yapılabilir</span><span><i class="lg lock"></i>Sırası gelmedi</span><span><i class="lg skip"></i>Atlandı, eksik</span><span class="r"><button class="lnk" data-act="mode" data-m="list">Liste görünümü</button></span></div></div>${dlg}`;
 }
 function workerInfo(w){
   const s=santiyeObj(w.sirket,w.is.santiye), K=w.kimlik;
