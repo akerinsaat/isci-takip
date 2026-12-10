@@ -17,14 +17,14 @@ function completeStep(k,durum,tarih,not,gerekce){
   /* sıradaki iş: kuyrukta aynı konumdaki iş */
   const q=ROUTE.v==="inbox"?myQueue().map(x=>key(x.w,x.p,x.s)):[];
   const idx=q.indexOf(k);
-  stamp(s,durum,tarih||today(),gerekce?((not?not+" · ":"")+"Eksik adımlarla onaylandı. Gerekçe: "+gerekce):(not||""));
+  stamp(s,durum,tarih||today(),gerekce?((not?not+", ":"")+"Eksik adımlarla onaylandı. Gerekçe: "+gerekce):(not||""));
   checkProcClose(w,p);save();UI.form=null;
   if(ROUTE.v==="inbox"){const nq=myQueue().map(x=>key(x.w,x.p,x.s));ROUTE.sel=nq[Math.min(idx,nq.length-1)]||null;}
   else ROUTE.sel=null;
   if(ROUTE.v==="worker")ROUTE.tile=null;
   render();
   const miss=p.adimlar.filter(o=>o.g<s.g&&!closedStatus(o)&&!o.opsiyonel).length;
-  toast(miss?`${s.kod?s.kod+" · ":""}${s.baslik} kaydedildi. Önceki ${miss} adım hâlâ tamamlanmadı.`:s.kapi?"İşbaşı onaylandı. İşçi çalışmaya başlayabilir.":`${s.kod?s.kod+" · ":""}${s.baslik} kaydedildi.`,k);
+  toast(miss?`${s.kod?s.kod+", ":""}${s.baslik} kaydedildi. Önceki ${miss} adım hâlâ tamamlanmadı.`:s.kapi?"İşbaşı onaylandı. İşçi çalışmaya başlayabilir.":`${s.kod?s.kod+", ":""}${s.baslik} kaydedildi.`,k);
 }
 let GATE=null;
 function evrakSet(k,e,val){
@@ -230,7 +230,7 @@ document.addEventListener("input",e=>{
   if(!q){box.innerHTML="";return;}
   const cos=userCos(me());
   const hits=DB.isciler.filter(w=>cos.includes(w.sirket)&&(fullName(w).toLocaleLowerCase("tr").includes(q)||w.kimlik.tc.includes(q))).slice(0,15);
-  box.innerHTML=`<div class="sres">${hits.length?hits.map(w=>`<button data-act="open" data-id="${w.id}"><b style="font-weight:600">${esc(fullName(w))}</b><small>${esc(w.is.gorev)} · ${COMPANIES[w.sirket].ad}${w.durum!=="aktif"?" · ayrıldı":""}</small></button>`).join(""):`<div class="none">Eşleşen işçi yok.</div>`}</div>`;
+  box.innerHTML=`<div class="sres">${hits.length?hits.map(w=>`<button data-act="open" data-id="${w.id}"><b style="font-weight:600">${esc(fullName(w))}</b><small>${esc(w.is.gorev)}, ${COMPANIES[w.sirket].ad}${w.durum!=="aktif"?", ayrıldı":""}</small></button>`).join(""):`<div class="none">Eşleşen işçi yok.</div>`}</div>`;
 });
 document.addEventListener("keydown",e=>{
   if(e.key==="Escape"){closeModal();if(ROUTE.tile){ROUTE.tile=null;UI.form=null;render();}if(UI.menu){UI.menu=null;render();}}

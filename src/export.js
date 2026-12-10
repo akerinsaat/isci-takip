@@ -78,7 +78,7 @@ function printDoc(html,name,landscape){
 }
 function pdfTable(t,name,landscape){
   const co=COMPANIES[t.co||curCo()];
-  printDoc(`<div class="p-kafa"><div>${logo(t.co||curCo(),"baski")}</div><div class="t">${esc(t.title)}<small>${esc(t.sub||"")}${t.sub?" · ":""}${esc(me().ad)} · ${tr(today())}</small></div></div>
+  printDoc(`<div class="p-kafa"><div>${logo(t.co||curCo(),"baski")}</div><div class="t">${esc(t.title)}<small>${esc(t.sub||"")}${t.sub?", ":""}${esc(me().ad)}, ${tr(today())}</small></div></div>
     <div class="p-unvan">${co.unvan}</div>
     ${t.rows.length?`<table class="p"><thead><tr>${t.cols.map(c=>`<th${c.pw?` style="width:${c.pw}"`:""}>${esc(c.h)}</th>`).join("")}</tr></thead>
     <tbody>${t.rows.map(r=>`<tr>${r.map((v,i)=>{const c=t.cols[i];return `<td class="${c.m?"m":""}${c.nw?" nw":""}">${c.mask?maskTc(v||""):esc(v==null?"":v)}</td>`;}).join("")}</tr>`).join("")}</tbody></table>`:`<p>${esc(t.empty||"Kayıt yok.")}</p>`}
@@ -91,29 +91,29 @@ const coShort=k=>COMPANIES[k].ad.replace(" İnşaat","");
 function tblWorkers(){
   const co=curCo(), f=ROUTE.f||"aktif";
   const list=DB.isciler.filter(w=>w.sirket===co&&(f==="all"||(f==="aktif"?w.durum==="aktif":w.durum!=="aktif"))).sort((a,b)=>fullName(a).localeCompare(fullName(b),"tr"));
-  return {sheet:"Personel",title:`Personel listesi · ${COMPANIES[co].ad}`,sub:f==="aktif"?"Çalışanlar":f==="gone"?"Ayrılanlar":"Tümü",
+  return {sheet:"Personel",title:`Personel listesi, ${COMPANIES[co].ad}`,sub:f==="aktif"?"Çalışanlar":f==="gone"?"Ayrılanlar":"Tümü",
     cols:[{h:"Adı soyadı",w:24,pw:"34mm"},{h:"T.C. kimlik no",w:15,m:1,mask:1},{h:"Görev",w:18},{h:"Şantiye",w:20},{h:"Sözleşme",w:10,m:1},{h:"İlk çalışma",w:12,m:1},{h:"Telefon",w:15,m:1,nw:1,pw:"27mm"},{h:"Durum",w:26},{h:"İşe giriş",w:11,m:1},{h:"Eksik evrak",w:30}],
     rows:list.map(w=>{const g=(w.surecler||[]).find(p=>p.tur==="giris"),pr=g?procProgress(g):{d:0,t:0},D=evrakDurum(w),h=headline(w);
-      return [fullName(w),w.kimlik.tc||"",w.is.gorev||"",santiyeAdi(co,w.is.santiye),w.kararlar.sozlesme||"",tr(w.is.baslama)||"",w.kimlik.telefon||"",h.t+(h.s?" · "+h.s:""),pr.t?`${pr.d}/${pr.t}`:"",D.eksik.map(e=>e.ad).join(", ")];})};
+      return [fullName(w),w.kimlik.tc||"",w.is.gorev||"",santiyeAdi(co,w.is.santiye),w.kararlar.sozlesme||"",tr(w.is.baslama)||"",w.kimlik.telefon||"",h.t+(h.s?", "+h.s:""),pr.t?`${pr.d}/${pr.t}`:"",D.eksik.map(e=>e.ad).join(", ")];})};
 }
 function tblEvrak(){
   const co=curCo(), rows=[];
   DB.isciler.filter(w=>w.sirket===co&&w.durum==="aktif").sort((a,b)=>fullName(a).localeCompare(fullName(b),"tr")).forEach(w=>{
     evrakDurum(w).eksik.forEach(e=>rows.push([fullName(w),santiyeAdi(co,w.is.santiye),e.ad,w.kimlik.telefon||""]));});
-  return {sheet:"Eksik evrak",title:`Eksik evrak listesi · ${COMPANIES[co].ad}`,sub:"Çalışanlardan istenecek belgeler",empty:"Eksik evrak yok.",
+  return {sheet:"Eksik evrak",title:`Eksik evrak listesi, ${COMPANIES[co].ad}`,sub:"Çalışanlardan istenecek belgeler",empty:"Eksik evrak yok.",
     cols:[{h:"Adı soyadı",w:24,pw:"45mm"},{h:"Şantiye",w:22,pw:"40mm"},{h:"Eksik belge",w:36},{h:"Telefon",w:15,m:1,nw:1,pw:"30mm"}],rows};
 }
 function tblDue(){
   const co=curCo();
   const rows=activeIn(co).flatMap(w=>(w.surecler||[]).filter(p=>!p.kapandi).flatMap(p=>p.adimlar.filter(s=>s.son&&!closedStatus(s)&&!s.opsiyonel).map(s=>({w,p,s}))))
     .sort((a,b)=>a.s.son.localeCompare(b.s.son));
-  return {sheet:"Takvim",title:`Takvim · ${COMPANIES[co].ad}`,sub:"Son günü olan açık işler",empty:"Bekleyen süre yok.",
+  return {sheet:"Takvim",title:`Takvim, ${COMPANIES[co].ad}`,sub:"Son günü olan açık işler",empty:"Bekleyen süre yok.",
     cols:[{h:"Son gün",w:11,m:1,pw:"20mm"},{h:"Kalan",w:12,pw:"22mm"},{h:"İşçi",w:24},{h:"Belge",w:8,m:1,pw:"12mm"},{h:"Yapılacak iş",w:40},{h:"Sorumlu",w:16},{h:"Not",w:34}],
     rows:rows.map(({w,p,s})=>[tr(s.son),rel(s.son),fullName(w),s.kod||"",s.baslik,ROLES[stepOwner(s)]||"",s.sonNot||""])};
 }
 function tblQueue(){
   const u=me(), q=myQueue();
-  return {sheet:"İşlerim",title:`Bekleyen işler · ${u.ad}`,sub:COMPANIES[curCo()].ad,empty:"Bekleyen iş yok.",
+  return {sheet:"İşlerim",title:`Bekleyen işler, ${u.ad}`,sub:COMPANIES[curCo()].ad,empty:"Bekleyen iş yok.",
     cols:[{h:"İşçi",w:24,pw:"38mm"},{h:"Belge",w:8,m:1,pw:"12mm"},{h:"Yapılacak iş",w:42},{h:"İşlem",w:24},{h:"Sorumlu",w:16},{h:"Son gün",w:11,m:1,pw:"20mm"}],
     rows:q.map(x=>{const w=x.w||x.worker, p=x.p||x.proc, s=x.s||x.step;return [fullName(w),s.kod||"",s.baslik,p.baslik,ROLES[stepOwner(s)]||"",s.son?tr(s.son):""];})};
 }
@@ -123,18 +123,18 @@ function tblSteps(w){
     s.durum==="tamam"?"Tamamlandı":s.durum==="na"?"Gerekmedi":isSkipped(p,s)?"Eksik":"Bekliyor",
     s.durum==="tamam"?tr(s.tarih)+(s.saat?" "+s.saat:""):"",s.kisi||"",s.son&&!closedStatus(s)?tr(s.son):"",s.not||""])));
   evrakList(w).forEach(e=>{const r=(w.evrak||{})[e.k]||{};rows.push(["İşe başlama evrakı","",e.ad+(e.ops?" (isteğe bağlı)":""),"",r.d==="tamam"?"Alındı":r.d==="na"?"Gerekmedi":"Alınmadı",r.tarih?tr(r.tarih):"",r.kisi||"","",""]);});
-  return {sheet:"İşlem kaydı",title:`İşlem kaydı · ${fullName(w)}`,sub:`${COMPANIES[w.sirket].ad} · ${santiyeAdi(w.sirket,w.is.santiye)}`,co:w.sirket,
+  return {sheet:"İşlem kaydı",title:`İşlem kaydı, ${fullName(w)}`,sub:`${COMPANIES[w.sirket].ad}, ${santiyeAdi(w.sirket,w.is.santiye)}`,co:w.sirket,
     cols:[{h:"İşlem",w:22},{h:"Belge",w:8},{h:"Adım",w:42},{h:"Sorumlu",w:16},{h:"Durum",w:12},{h:"Tarih",w:16},{h:"İşleyen",w:18},{h:"Son gün",w:11},{h:"Not",w:30}],rows};
 }
 function pdfEvrakWorker(w){
   const co=COMPANIES[w.sirket], L=evrakList(w), E=w.evrak||{};
-  printDoc(`<div class="p-kafa"><div>${logo(w.sirket,"baski")}</div><div class="t">İşe Başlama Evrakları<small>${esc(me().ad)} · ${tr(today())}</small></div></div>
+  printDoc(`<div class="p-kafa"><div>${logo(w.sirket,"baski")}</div><div class="t">İşe Başlama Evrakları<small>${esc(me().ad)}, ${tr(today())}</small></div></div>
     <div class="p-unvan">${co.unvan}</div>
     <div class="p-kv"><div><i>Adı soyadı</i>${esc(fullName(w))}</div><div><i>T.C. kimlik no</i><span style="font-family:var(--mono);font-size:8.6pt">${esc(w.kimlik.tc||"—")}</span></div>
     <div><i>Görev</i>${esc(w.is.gorev||"—")}</div><div><i>Şantiye</i>${esc(santiyeAdi(w.sirket,w.is.santiye))}</div></div>
     <table class="p"><thead><tr><th style="width:8mm"></th><th>Belge</th><th style="width:28mm">Durum</th><th style="width:26mm">Tarih</th><th style="width:36mm">Teslim alan</th></tr></thead><tbody>
     ${L.map(e=>{const r=E[e.k]||{};return `<tr><td><span class="p-cb${r.d==="tamam"?" on":""}"></span></td><td>${esc(e.ad)}${e.ops?" <i style='color:#555'>(isteğe bağlı)</i>":""}</td><td>${r.d==="tamam"?"Alındı":r.d==="na"?"Gerekmedi":e.ops?"Verilmedi":"<b>Eksik</b>"}</td><td class="m">${r.tarih?tr(r.tarih):""}</td><td>${esc(r.kisi||"")}</td></tr>`;}).join("")}</tbody></table>
-    <div class="p-imza"><div>Teslim eden işçi · ad soyad, imza</div><div>Teslim alan · ad soyad, imza</div></div>
+    <div class="p-imza"><div>Teslim eden işçi, ad soyad, imza</div><div>Teslim alan, ad soyad, imza</div></div>
     <div class="p-alt">${co.eposta}</div>`,`İşe Başlama Evrakları - ${fullName(w)}`,false);
 }
 function dlMenu(id,items,sm){

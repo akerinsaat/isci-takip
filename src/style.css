@@ -616,3 +616,5 @@ nav.side .foot.bad .sy{animation:sypulse 1.2s ease-in-out infinite}
   .tally{flex-direction:column;gap:6px}
 }
 table.p td.nw{white-space:nowrap}
+.focus .lbl .lr{margin-left:14px;color:var(--mute);font-weight:500}
+.tile .su .ro{display:block}

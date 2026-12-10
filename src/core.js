@@ -5,9 +5,9 @@ const SERVER=!!window.SUNUCU;
    SABİT VERİLER
    ====================================================================== */
 const COMPANIES = {
-  aker:     {ad:"Aker İnşaat",     klasor:"Aker",     unvan:"AKER TAŞIMA NAKLİYE İNŞ. TİC. VE SAN. LTD. ŞTİ.", vkn:"0230951200", vd:"Çarşamba", adres:"Kuşhane Mah. Karaağaç Sk. No: 43 Çarşamba / Samsun", eposta:"ik@akerinsaattr.com · hukuk@akerinsaattr.com"},
-  akeroglu: {ad:"Akeroğlu İnşaat", klasor:"Akeroğlu", unvan:"AKEROĞLU İNŞAAT SANAYİ TİCARET LTD. ŞTİ.",        vkn:"0231040339", vd:"Çarşamba", adres:"Sarıcalı Mah. Bağ Sk. No: 12 D: 12 Çarşamba / Samsun", eposta:"ik@akerinsaattr.com · hukuk@akerinsaattr.com"},
-  akagac:   {ad:"Akağaç İnşaat",   klasor:"Akağaç",   unvan:"AKAĞAÇ İNŞAAT SANAYİ VE TİCARET LTD. ŞTİ.",       vkn:"",           vd:"Buldan",   adres:"Cumhuriyet Mah. Sağlam Cad. No: 54/A Buldan / Denizli", eposta:"ik@akagacinsaat.com.tr · hukuk@akagacinsaat.com.tr"}
+  aker:     {ad:"Aker İnşaat",     klasor:"Aker",     unvan:"AKER TAŞIMA NAKLİYE İNŞ. TİC. VE SAN. LTD. ŞTİ.", vkn:"0230951200", vd:"Çarşamba", adres:"Kuşhane Mah. Karaağaç Sk. No: 43 Çarşamba / Samsun", eposta:"ik@akerinsaattr.com, hukuk@akerinsaattr.com"},
+  akeroglu: {ad:"Akeroğlu İnşaat", klasor:"Akeroğlu", unvan:"AKEROĞLU İNŞAAT SANAYİ TİCARET LTD. ŞTİ.",        vkn:"0231040339", vd:"Çarşamba", adres:"Sarıcalı Mah. Bağ Sk. No: 12 D: 12 Çarşamba / Samsun", eposta:"ik@akerinsaattr.com, hukuk@akerinsaattr.com"},
+  akagac:   {ad:"Akağaç İnşaat",   klasor:"Akağaç",   unvan:"AKAĞAÇ İNŞAAT SANAYİ VE TİCARET LTD. ŞTİ.",       vkn:"",           vd:"Buldan",   adres:"Cumhuriyet Mah. Sağlam Cad. No: 54/A Buldan / Denizli", eposta:"ik@akagacinsaat.com.tr, hukuk@akagacinsaat.com.tr"}
 };
 const FOLDERS = {A:"A Sözleşme ve Görevlendirme",B:"B İşe Başlama ve İSG",C:"C Kişisel Veriler",D:"D Asıl İşveren ve Şantiye",E:"E Fesih ve Ayrılış",F:"F İşyeri Düzeni",G:"G Yurt Dışı"};
 const DOCS = {
@@ -39,21 +39,21 @@ const GOREVLER = [
 const EVRAK = [
   {k:"cv",ad:"CV / özgeçmiş"},
   {k:"nufus",ad:"Nüfus cüzdanı fotokopisi"},
-  {k:"vukuat",ad:"Vukuatlı nüfus kayıt örneği",ops:true,not:"Medeni hâl ve aile bilgisi içerir; yalnız aile yardımı gibi belirli bir amaç varsa istenir (KVKK ölçülülük ilkesi)."},
-  {k:"diploma",ad:"Diploma",gorevli:true,not:"Şantiye şefi ve teknik ofis gibi öğrenim şartı olan görevlerde istenir."},
+  {k:"vukuat",ad:"Vukuatlı nüfus kayıt örneği",not:"Aile bilgisi içerir; özlük dosyasında kalsın, başka birimlerle paylaşılmasın."},
+  {k:"diploma",ad:"Diploma"},
   {k:"ikamet",ad:"İkametgâh belgesi"},
-  {k:"saglik",ad:"Sağlık raporu",ops:true,not:"İşe giriş muayenesini işyeri hekimi yapar (ayrı adım); işçiden ayrıca rapor istenmesi gerekmez."},
-  {k:"adli",ad:"Adli sicil belgesi",ops:true,not:"Özel nitelikli kişisel veri (KVKK m.6). Yalnızca işin gerektirdiği hâlde ve açık rıza alınarak istenir."},
+  {k:"saglik",ad:"Sağlık raporu",not:"Sağlık verisidir; özlük dosyasında kapalı tutulsun."},
+  {k:"adli",ad:"Adli sicil belgesi",ops:true,not:"İsteğe bağlı. Alınırsa özlük dosyasında kapalı tutulsun."},
   {k:"foto",ad:"Vesikalık fotoğraf (2 adet)"},
-  {k:"kan",ad:"Kan grubu belgesi",ops:true,not:"Sağlık verisidir; ilk yardım amacıyla işçinin isteğine bağlı alınır ve yalnız İSG biriminde tutulur. Ehliyette yazıyorsa ayrıca gerekmez."},
-  {k:"askerlik",ad:"Askerlik durum belgesi",ops:true,not:"Askerlik nedeniyle işten ayrılma ihtimalini planlamak için; işçinin isteğine bağlı."},
+  {k:"kan",ad:"Kan grubu belgesi",not:"Ehliyette yazıyorsa ayrıca gerekmez; o zaman “gerekmiyor” işaretleyin."},
+  {k:"askerlik",ad:"Askerlik durum belgesi",not:"Erkek işçiler için; kadın işçide “gerekmiyor” işaretleyin."},
   {k:"iban",ad:"Banka IBAN bilgisi"},
   {k:"ehliyet",ad:"Ehliyet fotokopisi",not:"Araç ve iş makinesi kullananlar için zorunlu."}
 ];
 function evrakList(w){
   const g=GOREVLER.find(x=>x.ad===(w.is||{}).gorev)||{};
   const arac=!!g.operator||/şoför|sürücü/i.test((w.is||{}).gorev||"");
-  return EVRAK.map(e=>e.k==="ehliyet"?Object.assign({},e,{ops:!arac}):e.gorevli?Object.assign({},e,{ops:!g.gizlilik}):e);
+  return EVRAK.map(e=>e.k==="ehliyet"?Object.assign({},e,{ops:!arac}):e);
 }
 function evrakDurum(w){
   const L=evrakList(w), E=w.evrak||{};
@@ -65,7 +65,7 @@ function evrakStep(){return S({g:1,stage:1,kod:"",baslik:"İşe başlama evrakla
 /* eski kayıtlara evrak adımını ekle */
 function ensureEvrak(d){(d.isciler||[]).forEach(w=>{const p=(w.surecler||[]).find(x=>x.tur==="giris");
   if(p&&!p.kapandi&&!p.adimlar.some(s=>s.eylem==="evrak")){p.adimlar.unshift(evrakStep());}});}
-const ROLES = {mudur:"Şirket müdürü", ozluk:"Özlük", muhasebe:"Muhasebe", sef:"Şantiye şefi", isg:"İSG uzmanı · hekim", avukat:"Avukat", isci:"İşçi"};
+const ROLES = {mudur:"Şirket müdürü", ozluk:"Özlük", muhasebe:"Muhasebe", sef:"Şantiye şefi", isg:"İSG uzmanı, hekim", avukat:"Avukat", isci:"İşçi"};
 const ROLE_PICK = ["ozluk","muhasebe","sef","isg","mudur","avukat"];
 /* işçinin kendi yaptığı adımları (istifa dilekçesi) özlük takip eder */
 const ROLE_OWNER = {isci:"ozluk"};
@@ -279,7 +279,7 @@ function iseGirisSureci(w){
   st.push(S({g:15,stage:3,kod:"B3",baslik:DOCS.B3,kim:"isg",ne:"Temel İSG eğitiminin tamamlanması takip edilir. Çok tehlikeli işyerlerinde temel eğitim en az 16 saattir ve her yıl yenilenir. Üç aylık süre şirket kuralıdır.",imza:"İşçi ve eğitici.",son:addMonths(bas,3),sonNot:"işe başlamadan itibaren 3 ay (şirket kuralı)"}));
   st.push(S({g:15,stage:3,kod:"F4",baslik:"İlk ay puantajı ve ücret pusulası",kim:"sef",
     ne:"İlk ayın puantajı ve ücret hesap pusulası işçiye imzalatılır; ücret banka hesabına yatırılır ve dekont dosyaya eklenir. Bundan sonra her ay tekrarlanır.",imza:"İşçi.",son:addMonths(bas,1),sonNot:"ilk ay sonu"}));
-  return {id:uid(),tur:"giris",baslik:"İşe giriş",baslangic:w.olusturma,adimlar:st,ozet:[sz,w.is.gorev].filter(Boolean).join(" · ")};
+  return {id:uid(),tur:"giris",baslik:"İşe giriş",baslangic:w.olusturma,adimlar:st,ozet:[sz,w.is.gorev].filter(Boolean).join(", ")};
 }
 
 /* --- diğer süreçler --------------------------------------------------- */
@@ -310,9 +310,9 @@ const PROCS = {
       st.push(S({g:5,stage:2,kod:"B6",baslik:"Yeni şantiye talimat tebliği",kim:"isg",ne:"Yeni şantiyeye özgü talimatlar tebliğ edilir.",imza:"İşçi (tebellüğ)."}));
       st.push(S({g:5,stage:2,kod:"B4",baslik:"Mesleki belge kaydı, yeni şantiye",kim:"sef",ne:"Belge kaydı yeni şantiye dosyasına işlenir.",imza:"Şantiye şefi."}));
       if(a2) st.push(S({g:6,stage:3,kod:"",baslik:"Görevlendirmenin bitişi",kim:"sef",ne:"A2’li işçinin başka şantiyedeki görevi en çok 30 gün sürer. Süre sonunda işçi kendi projesine döner veya yeni sözleşme kurulur.",imza:"",son:addDays(c.tarih,30),sonNot:"en çok 30 gün"}));
-      return {ozet:`${santiyeAdi(w.sirket,c.yeni)} · ${c.tur==="nakil"?"nakil":"geçici"}`,adimlar:st};
+      return {ozet:`${santiyeAdi(w.sirket,c.yeni)}, ${c.tur==="nakil"?"nakil":"geçici"}`,adimlar:st};
     }},
-  sirket:{baslik:"Grup içi şirket değişikliği",aciklama:"Aker · Akeroğlu · Akağaç arasında geçiş",
+  sirket:{baslik:"Grup içi şirket değişikliği",aciklama:"Aker, Akeroğlu, Akağaç arasında geçiş",
     sorular:[
       {id:"hedef",t:"Geçeceği şirket",tip:"sirket"},
       {id:"tur",t:"Geçişin niteliği",tip:"secim",s:[["surekli","Sürekli (devir, A9)"],["gecici","Kısa süreli (geçici iş ilişkisi, A10)"]]},
@@ -331,7 +331,7 @@ const PROCS = {
       } else {
         st.push(S({g:3,stage:2,kod:"",baslik:"Geçici iş ilişkisinin bitişi",kim:"ozluk",ne:"Süre sonunda işçi kendi şirketindeki işine döner veya yenileme yapılır.",imza:"",son:addMonths(c.tarih,6),sonNot:"en çok 6 ay"}));
       }
-      return {ozet:`${COMPANIES[c.hedef]?.ad||""} · ${sur?"sürekli":"geçici"}`,adimlar:st};
+      return {ozet:`${COMPANIES[c.hedef]?.ad||""}, ${sur?"sürekli":"geçici"}`,adimlar:st};
     }},
   yurtdisi:{baslik:"Yurt dışı görevlendirme",aciklama:"Yurt dışı şantiyeye gönderme",
     sorular:[{id:"ulke",t:"Ülke ve şantiye",tip:"text"},{id:"tarih",t:"Planlanan çıkış tarihi",tip:"date"}],
@@ -365,7 +365,7 @@ const PROCS = {
         }
         st.push(S({g:4,stage:2,kod:"B14",baslik:"İşe dönüş eğitimi",kim:"isg",ne:"İşçi işe dönmeden önce kaza sonrası ilave eğitim verilir.",imza:"İşçi ve eğitici."}));
       }
-      return {ozet:`${kaza?"İş kazası":"Ramak kala"} · ${tr(c.tarih)}${c.ozet?" · "+c.ozet:""}`,adimlar:st};
+      return {ozet:`${kaza?"İş kazası":"Ramak kala"}, ${tr(c.tarih)}${c.ozet?", "+c.ozet:""}`,adimlar:st};
     }},
   kacinma:{baslik:"Çalışmaktan kaçınma başvurusu",aciklama:"İşçi ciddi ve yakın tehlike bildiriyor",
     sorular:[{id:"tarih",t:"Başvuru tarihi",tip:"date"},{id:"ozet",t:"Bildirilen tehlike",tip:"text"}],
@@ -384,7 +384,7 @@ const PROCS = {
         st.push(S({g:2,stage:1,kod:c.ceza||"F2",baslik:DOCS[c.ceza||"F2"],kim:"sef",ne:c.ceza==="A6"?"Ceza, iş sözleşmesinde veya yönetmelikte yazılı bir sebebe dayanmalı ve işçiye sebebiyle birlikte <b>derhâl</b> bildirilmelidir. Bir ayda <b>iki gündelikten</b> fazla kesilemez (İşK m. 38).":"Uyarı yazılı olarak tebliğ edilir.",imza:"İşveren; işçi tebellüğ.",son:c.tarih,sonNot:"derhâl"}));
         if(c.ceza==="A6") st.push(S({g:3,stage:1,kod:"",baslik:"Kesintinin bakanlık hesabına yatırılması",kim:"muhasebe",ne:"Ücretten kesilen ceza tutarı, kesildiği tarihten itibaren bir ay içinde Bakanlığın ilgili hesabına yatırılır; dekont dosyaya konur (İşK m. 38).",imza:"",son:addMonths(c.tarih,1),sonNot:"kesintiden itibaren bir ay"}));
       }
-      return {ozet:`${c.agir==="agir"?"Ağır":"Hafif"} · ${tr(c.tarih)}${c.ozet?" · "+c.ozet:""}`,adimlar:st};
+      return {ozet:`${c.agir==="agir"?"Ağır":"Hafif"}, ${tr(c.tarih)}${c.ozet?", "+c.ozet:""}`,adimlar:st};
     }},
   ayrilis:{baslik:"Ayrılış",aciklama:"Proje bitimi, istifa, ikale veya fesih",
     sorular:[{id:"tur",t:"Ayrılış yolu",tip:"secim",s:[["proje","Proje veya belirli süre bitti (E4)"],["istifa","İşçi istifa ediyor (E5)"],["ikale","Karşılıklı anlaşma, ikale (E6)"],["gecerli","İşveren bildirimli fesih, İşK 17–19 (E2)"],["hakli","İşveren haklı nedenle fesih, İşK 25/II (E2)"],["iscihakli","İşçi haklı nedenle feshediyor, İşK 24"],["emeklilik","Emeklilik, askerlik veya evlilik"],["olum","İşçinin ölümü"]]},{id:"tarih",t:"Son çalışma günü",tip:"date"}],
@@ -415,7 +415,7 @@ const PROCS = {
       st.push(S({g:8,stage:3,kod:"E7",baslik:DOCS.E7,kim:"avukat",opsiyonel:true,enGec:ib,
         ne:`Gerekiyorsa. İbraname sözleşmenin sona erme tarihinden itibaren <b>bir ay geçtikten sonra</b> (en erken ${tr(ib)}) yapılır; alacakların türü ve miktarı açıkça yazılır, ödeme noksansız ve bankadan yapılmış olmalıdır (TBK m. 420). Bu unsurları taşımayan ibraname kesin olarak hükümsüzdür.`,imza:"İşçi."}));
       const ad={proje:"Proje bitimi",istifa:"İstifa",ikale:"İkale",gecerli:"Bildirimli fesih",hakli:"Haklı fesih",iscihakli:"İşçinin haklı feshi",emeklilik:"Emeklilik/askerlik/evlilik",olum:"Ölüm"}[tur];
-      return {ozet:`${ad} · ${tr(son)}`,adimlar:st};
+      return {ozet:`${ad}, ${tr(son)}`,adimlar:st};
     }}
 };
 /* grup içi devirle gelen işçinin ilk başlangıç günü */
@@ -434,11 +434,11 @@ function hesapHtml(w,p){
   const sure=(()=>{const a=parse(bas),z=parse(addDays(son,1));let m=(z.getFullYear()-a.getFullYear())*12+z.getMonth()-a.getMonth();if(z.getDate()<a.getDate())m--;const ara=parse(addMonths(bas,m));const g=Math.round((z-ara)/864e5);return `${Math.floor(m/12)} yıl ${m%12} ay ${g} gün`;})();
   const R=(a,b,c)=>`<tr><td>${a}</td><td class="num">${b}</td><td>${c||""}</td></tr>`;
   return `<div class="hesap"><table class="tbl"><tbody>
-    ${R("Hizmet süresi",sure,`${tr(bas)} – ${tr(son)}${bas!==w.is.baslama?" · devirden önceki şirket dâhil":""}`)}
+    ${R("Hizmet süresi",sure,`${tr(bas)} – ${tr(son)}${bas!==w.is.baslama?", devirden önceki şirket dâhil":""}`)}
     ${R("Aylık brüt ücret",ay?money(ay)+" TL":"<span class='late'>girilmedi</span>",w.is.ucretTuru==="gunluk"?"günlük ücret × 30":"")}
-    ${R("Kıdem tazminatı",kidemVar?(yil>=1?money(kidem)+" TL":"Doğmaz"):"Ödenmez",kidemVar?(yil>=1?`Her tam yıl için 30 günlük ücret, artan süre oranında (1475 s. K. m. 14)${tv&&ay>tv?" · tavan uygulandı":""}${!tv?" · <span class='late'>Ayarlarda kıdem tavanı girilmemiş, tavan kontrolü yapılmadı</span>":""}${tur==="ikale"?" · ikalede anlaşmaya esas tutar":""}`:"Bir yılı doldurmayan işçiye kıdem tazminatı ödenmez (yerleşik uygulama, doğrulanmadı)"):"Bu ayrılış yolunda kıdem tazminatı doğmaz")}
+    ${R("Kıdem tazminatı",kidemVar?(yil>=1?money(kidem)+" TL":"Doğmaz"):"Ödenmez",kidemVar?(yil>=1?`Her tam yıl için 30 günlük ücret, artan süre oranında (1475 s. K. m. 14)${tv&&ay>tv?", tavan uygulandı":""}${!tv?", <span class='late'>Ayarlarda kıdem tavanı girilmemiş, tavan kontrolü yapılmadı</span>":""}${tur==="ikale"?", ikalede anlaşmaya esas tutar":""}`:"Bir yılı doldurmayan işçiye kıdem tazminatı ödenmez (yerleşik uygulama, doğrulanmadı)"):"Bu ayrılış yolunda kıdem tazminatı doğmaz")}
     ${R("İhbar",ihbar?money(ihbar)+" TL":"Ödenmez",tur==="gecerli"?`${hf} hafta (İşK m. 17). Süre kullandırılırsa ödenmez; peşin ödenirse bu tutar`:tur==="ikale"?`${hf} hafta karşılığı; ikalede anlaşmaya esas tutar`:tur==="istifa"?`İşçi de ${hf} haftalık bildirim süresine uymalıdır (İşK m. 17)`:"Bu ayrılış yolunda işverence ihbar ücreti ödenmez")}
-    ${R("Yıllık izin hakkı",ih?ih+" gün / yıl":"Henüz doğmadı",`İşK m. 53${yas!==null&&(yas<=18||yas>=50)?" · 18 yaş ve altı veya 50 yaş ve üstü: en az 20 gün":""}. Kullanılmayan her izin günü için ${money(gunluk)} TL brüt ödenir; kullanılan izinler izin kayıtlarından düşülür.`)}
+    ${R("Yıllık izin hakkı",ih?ih+" gün / yıl":"Henüz doğmadı",`İşK m. 53${yas!==null&&(yas<=18||yas>=50)?", 18 yaş ve altı veya 50 yaş ve üstü: en az 20 gün":""}. Kullanılmayan her izin günü için ${money(gunluk)} TL brüt ödenir; kullanılan izinler izin kayıtlarından düşülür.`)}
   </tbody></table></div>`;
 }
 function santiyeAdi(co,id){const s=(DB.santiyeler[co]||[]).find(x=>x.id===id);return s?s.ad:(id||"Şantiye seçilmedi");}
@@ -495,7 +495,7 @@ function syncGiris(w){
   /* görev değişince eklenmesi gereken adımlar (ör. operatör yetki belgesi) */
   t.forEach(n=>{if(!p.adimlar.some(s=>key(s)===key(n))){p.adimlar.push(n);}});
   p.adimlar.sort((a,b)=>a.g-b.g);
-  p.ozet=[w.kararlar.sozlesme,w.is.gorev].filter(Boolean).join(" · ");
+  p.ozet=[w.kararlar.sozlesme,w.is.gorev].filter(Boolean).join(", ");
 }
 function santiyeObj(co,id){return (DB.santiyeler[co]||[]).find(x=>x.id===id);}
 
@@ -522,7 +522,7 @@ function lateSteps(w){
 }
 function onSite(w){const g=(w.surecler||[]).find(p=>p.tur==="giris");return g&&g.adimlar.some(s=>s.kapi&&s.durum==="tamam");}
 function workerStatus(w){
-  if(w.durum==="ayrildi")return {c:"gone",t:"Ayrıldı · "+tr(w.ayrilis)};
+  if(w.durum==="ayrildi")return {c:"gone",t:"Ayrıldı, "+tr(w.ayrilis)};
   if(w.durum==="devredildi")return {c:"gone",t:"Devredildi"};
   if(lateSteps(w).length)return {c:"late",t:lateSteps(w).length+" adım gecikti"};
   if(!onSite(w))return {c:"run",t:"İşe giriş sürüyor"};

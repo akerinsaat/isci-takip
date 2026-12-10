@@ -13,7 +13,7 @@ function seedDemo(){
   const owner={mudur:mud,ozluk:ozl,muhasebe:muh,sef:sef,isg:isg,avukat:mud,isci:ozl};
   const W=(ad,soyad,tc,gorev,santiye,bas,soz,proje,ucret)=>{
     const w={id:uid(),sirket:"aker",durum:"aktif",olusturma:today(),kaydeden:ozl.ad,kaydedenId:ozl.id,
-      kimlik:{ad,soyad,tc,dogumYeri:"Samsun",dogumTarihi:"1990-04-12",adres:"Örnek Mah. Deneme Sk. No: 1 Çarşamba / Samsun",tebligat:"",telefon:"0555 000 00 00",acil:"Eşi · 0555 000 00 01",iban:"TR330006100519786457841326"},
+      kimlik:{ad,soyad,tc,dogumYeri:"Samsun",dogumTarihi:"1990-04-12",adres:"Örnek Mah. Deneme Sk. No: 1 Çarşamba / Samsun",tebligat:"",telefon:"0555 000 00 00",acil:"Eşi, 0555 000 00 01",iban:"TR330006100519786457841326"},
       is:{gorev,gorevSecim:gorev,gorevDiger:"",santiye:santiye.id,baslama:bas,ucretTuru:"aylik",ucret:String(ucret)},
       kararlar:{cekirdek:soz==="A1"?"evet":"hayir",projeSirasi:proje||"",yaziliBugun:"evet",goruntu:"hayir",sozlesme:soz,
         gerekce:soz==="A1"?"Şantiyeden şantiyeye taşınacak çekirdek kadro.":`Yalnız bu iş için alınıyor; bu işçiyle ${proje}. proje.`},surecler:[]};
