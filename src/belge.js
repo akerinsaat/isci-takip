@@ -102,3 +102,40 @@ async function arsivIndir(w){
     saveBlob(await r.blob(),kok+".zip");
   }catch(e){toast("Sunucuya ulaşılamadı; arşiv indirilemedi.");}
 }
+
+/* ---------- Doldurulmuş belge (ofis sunucusunda) ---------- */
+function sayiYazi(n){
+  n=Math.floor(Math.abs(Number(n)||0));if(!n)return "sıfır";
+  const B=["","bir","iki","üç","dört","beş","altı","yedi","sekiz","dokuz"],O=["","on","yirmi","otuz","kırk","elli","altmış","yetmiş","seksen","doksan"],K=["","bin","milyon","milyar"];
+  const uc=x=>{const y=Math.floor(x/100),o=Math.floor(x%100/10),b=x%10;return [y?(y>1?B[y]+" ":"")+"yüz":"",O[o],B[b]].filter(Boolean).join(" ");};
+  const out=[];let i=0;
+  while(n>0){const g=n%1000;if(g)out.unshift(i===1&&g===1?"bin":uc(g)+(K[i]?" "+K[i]:""));n=Math.floor(n/1000);i++;}
+  return out.join(" ");
+}
+function tlYazi(v){const n=Number(parseTL(v))||0;if(!n)return "";const tl=Math.floor(n),kr=Math.round((n-tl)*100);
+  return sayiYazi(tl)+" Türk lirası"+(kr?" "+sayiYazi(kr)+" kuruş":"");}
+function doldurAlanlari(w){
+  const K=w.kimlik||{},I=w.is||{},so=santiyeObj(w.sirket,I.santiye)||{};
+  const ad=fullName(w)==="Adı girilmemiş işçi"?"":fullName(w);
+  const gorev=I.gorev==="Diğer"?(I.gorevDiger||"").trim():(I.gorev||"");
+  const sant=so.ad?(so.ad+(so.kod?" ("+so.kod+")":"")):"";
+  const tc=K.tc?"T.C. "+K.tc:"";
+  const j=(...a)=>a.filter(Boolean).join(", ");
+  const u=Number(parseTL(I.ucret))||0;
+  return {adsoyad:ad,tc:K.tc||"",dogum:j(K.dogumYeri,K.dogumTarihi?tr(K.dogumTarihi):""),adres:K.adres||"",tebligat:K.tebligat||"",
+    telefon:K.telefon||"",acil:K.acil||"",iban:fmtIban(K.iban),gorev,santiye:sant,sgk:so.sgk||"",gorevsantiye:j(gorev,sant),
+    adtc:j(ad,tc),adtcgorev:j(ad,tc,gorev),adgorev:j(ad,gorev),baslama:I.baslama?tr(I.baslama):"",
+    ucret:u?money(u)+" TL":"",ucretyazi:tlYazi(u),ucretturu:u?(I.ucretTuru==="gunluk"?"günlük brüt":"aylık brüt"):""};
+}
+async function doldurIndir(w,kod){
+  if(!SERVER){toast("Doldurulmuş belge ofis sunucusundan açıldığında indirilir.");return;}
+  try{
+    const r=await fetch(`api/doldur/${encodeURIComponent(w.id)}`,{method:"POST",credentials:"same-origin",headers:{"Content-Type":"application/json"},
+      body:JSON.stringify({kod,kisi:fullName(w),alanlar:doldurAlanlari(w)})});
+    if(r.status===401){toLogin();return;}
+    if(!r.ok){const e=await r.json().catch(()=>({}));toast(e.hata||"Belge hazırlanamadı.");return;}
+    saveBlob(await r.blob(),temizAd(`${COMPANIES[w.sirket].klasor} ${kod} ${DOCS[kod]} - ${fullName(w)}`)+".docx");
+  }catch(e){toast("Sunucuya ulaşılamadı; belge indirilemedi.");}
+}
+function doldurBtn(w,kod,cls){return SERVER&&kod&&DOCS[kod]&&!/^(A9|A10|D\d+)$/.test(kod)
+  ?`<button class="btn ${cls||""}" data-act="doldur" data-wid="${w.id}" data-kod="${kod}">${ic("doc",cls==="xl"?19:16)} Doldurulmuş indir</button>`:"";}

@@ -42,6 +42,12 @@ TURLER = {".pdf": "application/pdf", ".jpg": "image/jpeg", ".jpeg": "image/jpeg"
           ".xlsx": "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet", ".txt": "text/plain; charset=utf-8"}
 UYGULAMA_ADAYLARI = [os.path.join(KOK, "İşçi Takip.html"), os.path.join(KOK, "İşçi Takip Uygulaması.html"), os.path.join(KOK, "..", "dist", "İşçi Takip.html")]
 BELGE_KLASORU = os.path.join(KOK, "İşçi Belge Seti")
+SIRKET_KLASORU = {"aker": "Aker", "akeroglu": "Akeroğlu", "akagac": "Akağaç"}
+ISARET = re.compile(r"\{\{([a-z]+)\|([^{}]*)\}\}")
+
+
+def xml_kac(t):
+    return t.replace("&", "&amp;").replace("<", "&lt;").replace(">", "&gt;")
 OTURUM_SURESI = 12 * 3600
 SIRKETLER = ["aker", "akeroglu", "akagac"]
 TOPLU_SILME_SINIRI = 5          # tek kayıtta en çok bu kadar işçi silinebilir
@@ -592,6 +598,8 @@ class Isleyici(http.server.BaseHTTPRequestHandler):
             return self.sifirla(uid, govde)
         if yol.startswith("/api/arsiv/"):
             return self.arsiv(uid, yol[len("/api/arsiv/"):], govde)
+        if yol.startswith("/api/doldur/"):
+            return self.doldur(uid, yol[len("/api/doldur/"):], govde)
         return self.json(404, {"hata": "Bulunamadı"})
 
     # --- yüklenen belgeler
@@ -688,6 +696,42 @@ class Isleyici(http.server.BaseHTTPRequestHandler):
         gunluk(u.get("ad") if u else "kurulum", self.client_address[0], "arşiv indirdi: %s" % kok)
         return self.gonder(200, tampon.getvalue(), "application/zip",
                            {"Content-Disposition": "attachment; filename*=UTF-8''%s" % urllib.parse.quote(kok + ".zip")})
+
+    def doldur(self, uid, isci, govde):
+        """Belge setindeki doldurma şablonunu işçinin bilgileriyle doldurur.
+        Şablonlar: İşçi Belge Seti/Şablonlar/<Şirket>/<Şirket> <Kod> <Ad>.docx;
+        işaret {{alan|varsayılan}}. Bilgisi verilmeyen alan varsayılana döner."""
+        w = self.isci_gorur(uid, isci)
+        if not w:
+            return self.json(404, {"hata": "İşçi kaydı bulunamadı."})
+        kod = str(govde.get("kod") or "")
+        klasor = SIRKET_KLASORU.get(w.get("sirket"))
+        if not re.fullmatch(r"[A-G][0-9]{1,2}", kod) or not klasor:
+            return self.json(400, {"hata": "Geçersiz belge."})
+        kok = os.path.join(BELGE_KLASORU, "Şablonlar", klasor)
+        adlar = sorted(f for f in (os.listdir(kok) if os.path.isdir(kok) else [])
+                       if f.startswith("%s %s " % (klasor, kod)) and f.endswith(".docx"))
+        if not adlar:
+            return self.json(404, {"hata": "Bu belgenin doldurma şablonu yok. Şablonlar 'İşçi Belge Seti/Şablonlar' klasörüne konmalı."})
+        alanlar = govde.get("alanlar") or {}
+        if not isinstance(alanlar, dict):
+            alanlar = {}
+        def degis(m):
+            v = alanlar.get(m.group(1))
+            v = " ".join(str(v).split())[:300] if v not in (None, "") else ""
+            return xml_kac(v) if v else m.group(2)
+        tampon = io.BytesIO()
+        with zipfile.ZipFile(os.path.join(kok, adlar[0])) as zi, zipfile.ZipFile(tampon, "w", zipfile.ZIP_DEFLATED) as zo:
+            for bilgi in zi.infolist():
+                icerik = zi.read(bilgi.filename)
+                if bilgi.filename.startswith("word/") and bilgi.filename.endswith(".xml"):
+                    icerik = ISARET.sub(degis, icerik.decode("utf-8")).encode("utf-8")
+                zo.writestr(bilgi, icerik)
+        ad = re.sub(r'[\\/:*?"<>|\x00-\x1f]', "_", adlar[0][:-5] + " - " + str(govde.get("kisi") or "").strip())[:150].rstrip(" -") + ".docx"
+        u = kullanici(CUR["veri"], uid)
+        gunluk(u.get("ad") if u else "kurulum", self.client_address[0], "doldurulmuş belge: %s" % ad)
+        return self.gonder(200, tampon.getvalue(), "application/vnd.openxmlformats-officedocument.wordprocessingml.document",
+                           {"Content-Disposition": "attachment; filename*=UTF-8''%s" % urllib.parse.quote(ad)})
 
     def giris(self):
         ip = self.client_address[0]

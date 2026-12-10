@@ -220,7 +220,7 @@ function focusCard(w,p,s){
     ${p.kapandi?"":tooEarly?`<div class="early">${ic("lock",16)} Bu adım en erken <b>${tr(s.enGec)}</b> tarihinde yapılabilir.</div>`:`
     <div class="acts">
       <button class="btn p xl" data-act="${s.eylem==="devret"?"devret":"done"}" data-k="${k}">${ic("check",19)} ${primary}</button>
-      ${s.kod&&DOCS[s.kod]?`<a class="btn xl" href="${docHref(w.sirket,s.kod)}" target="_blank" rel="noopener">${ic("print",19)} Belgeyi aç ve yazdır</a>`:""}
+      ${s.kod&&DOCS[s.kod]?`<a class="btn xl" href="${docHref(w.sirket,s.kod)}" target="_blank" rel="noopener">${ic("print",19)} Belgeyi aç ve yazdır</a>`:""}${doldurBtn(w,s.kod,"xl")}
     </div>
     ${form?`<div class="formrow">
       <label class="fld"><span>Yapıldığı tarih</span><input class="inp mono" type="date" id="fDate" value="${today()}" max="${today()}"></label>
@@ -417,7 +417,7 @@ function tileDetail(w,p,s){
   const st=stepState(p,s), k=key(w,p,s);
   if((!closedStatus(s)||s.eylem==="evrak")&&!p.kapandi)return focusCard(w,p,s);
   const lastDone=[...p.adimlar].filter(closedStatus).sort((a,b)=>(b.kayit||"").localeCompare(a.kayit||""))[0];
-  const doc=s.kod&&DOCS[s.kod]?`<a class="btn" href="${docHref(w.sirket,s.kod)}" target="_blank" rel="noopener">${ic("print",16)} Belgeyi aç</a>`:"";
+  const doc=(s.kod&&DOCS[s.kod]?`<a class="btn" href="${docHref(w.sirket,s.kod)}" target="_blank" rel="noopener">${ic("print",16)} Belgeyi aç</a>`:"")+doldurBtn(w,s.kod);
   let lbl,body;
   if(st==="done"||st==="na"){
     lbl=st==="done"?"Tamamlandı":"Bu işçi için gerekmedi";

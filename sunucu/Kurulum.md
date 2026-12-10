@@ -41,6 +41,10 @@ Pencere açık kaldığı sürece uygulama çalışır. Bilgisayar yeniden başl
 - `veri` klasörünü haftada bir harici bir diske ya da şirketin yedek alanına kopyalayın.
 - Hiçbir veri bu bilgisayarın dışına gönderilmez.
 
+## Doldurulmuş belge
+
+`İşçi Belge Seti` klasöründeki `Şablonlar` alt klasörü, işçiye ait boşlukları işaretlenmiş belge şablonlarını içerir. Uygulamada bir adımın penceresindeki **Doldurulmuş indir** düğmesi, o adımın belgesini işçinin kayıtlı bilgileriyle (ad soyad, T.C. kimlik no, doğum yeri ve tarihi, adres, telefon, görev, şantiye ve SGK sicil no, işe başlama tarihi, ücret ve yazıyla tutarı, IBAN) doldurur ve Word dosyası olarak indirir. Bilgisi girilmemiş alanlar basılı setteki gibi boş satır olarak kalır; belge yine yazdırılıp elle tamamlanır ve imzalatılır. Şablonu olmayan belgede (asıl işveren belgeleri, A9, A10) düğme görünmez veya uyarı verilir. Doldurma tamamen sunucu bilgisayarında yapılır; işlem kaydına "doldurulmuş belge" olarak yazılır.
+
 ## Taranmış belgeler ve işçi arşivi
 
 - Her adımın ve her işe başlama evrakının kartında "Taranmış belge veya fotoğraf ekle" düğmesi vardır. PDF, fotoğraf (JPG, PNG, HEIC), Word, Excel ve metin dosyası yüklenebilir; tek dosya en çok 25 MB.

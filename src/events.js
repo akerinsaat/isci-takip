@@ -128,6 +128,7 @@ document.addEventListener("click",e=>{
     case "done":completeStep(el.dataset.k,"tamam");break;
     case "bulkopen":bulkModal();break;
     case "bsil":belgeKaldir(el.dataset.wid,el.dataset.b);break;
+    case "doldur":{const w=DB.isciler.find(x=>x.id===el.dataset.wid);if(w)doldurIndir(w,el.dataset.kod);break;}
     case "wsort":{const k=el.dataset.s,o=UI.wsort||{k:"ad",d:1};UI.wsort={k,d:o.k===k?-o.d:1};render();break;}
     case "wsfclear":UI.wsf={};render();break;
     case "qfclear":UI.qf={st:"",ad:"",late:false};render();break;
