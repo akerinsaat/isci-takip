@@ -628,3 +628,82 @@ table.p td.nw{white-space:nowrap}
 .bekle{display:inline-flex;align-items:center;gap:6px;font-size:13px;cursor:pointer;min-height:30px;color:var(--acc-ink)}
 .evup{display:inline-flex;align-items:center;gap:3px;cursor:pointer;margin-left:6px}
 .menu.dlm .ft.z{color:#6a4b12;border-color:#e2cfa6;background:#fbf6ea}
+
+/* =====================================================================
+   Sadeleştirme 10.12: adım penceresi (tek satır özet + yapılacaklar)
+   ===================================================================== */
+.focus.sc{padding:28px 32px 26px}
+.tdlg{width:min(640px,100%)}
+.sc-h{display:flex;align-items:baseline;gap:10px;padding-right:28px}
+.sc-h h2{font:600 22px/1.25 var(--ui)!important;margin:0!important;letter-spacing:-.01em}
+.sc-h .c{flex:none;font:500 12.5px/1 var(--mono);background:var(--bg);color:#333;padding:4px 7px;border-radius:4px;position:relative;top:-2px}
+.sc-m{display:flex;flex-wrap:wrap;gap:4px 18px;margin:8px 0 18px;font-size:13px;color:var(--mute)}
+.sc-m .late{color:var(--late);font-weight:600}.sc-m .soon{color:#8a5a00}
+.yap{list-style:none;counter-reset:y;margin:0 0 18px;padding:0;border-top:1px solid var(--line)}
+.yap li{counter-increment:y;position:relative;padding:10px 0 10px 34px;border-bottom:1px solid var(--line);font-size:14px;line-height:1.45}
+.yap li::before{content:counter(y);position:absolute;left:0;top:9px;width:22px;height:22px;border-radius:50%;border:1.5px solid #c9c9c9;font-size:11.5px;font-weight:600;color:#666;display:flex;align-items:center;justify-content:center}
+.yap1{margin:0 0 18px;font-size:14.5px;line-height:1.5;color:#333}
+.sc-f{display:grid;grid-template-columns:auto 1fr;gap:6px 16px;margin:-4px 0 18px;font-size:13.5px}
+.sc-f dt{color:var(--mute)}.sc-f dd{margin:0}
+.sc-w{margin:0 0 16px;font-size:13px;color:#7a5a00}
+.sc-w summary{cursor:pointer;display:inline-flex;align-items:center;gap:6px;list-style:none;font-weight:600}
+.sc-w summary::-webkit-details-marker{display:none}
+.sc-w summary::after{content:"Göster";color:var(--acc);margin-left:6px;font-weight:600}
+.sc-w[open] summary::after{content:"Gizle"}
+.sc-w>div{margin-top:8px;padding:10px 12px;background:#fffaeb;border-radius:6px;display:flex;flex-wrap:wrap;gap:4px 14px}
+.sc-w>div .lnk{color:#5c4400;font-weight:400}.sc-w>div p{flex-basis:100%;margin:6px 0 0;color:#7a5a00}
+.focus.sc .acts{display:flex;gap:8px}
+.focus.sc .acts .btn{padding:10px 16px;min-height:0;font-size:14px}
+.focus.sc .acts .btn.p{flex:1;justify-content:center}
+.focus.sc .more{margin-top:12px;font-size:13px;gap:18px}
+.focus.sc .bkutu{margin:14px 0 0;border:0;padding:0;background:none}
+.focus.sc .bkutu .bekle{font-size:13px}
+.sc-d{margin-top:16px;padding-top:12px;border-top:1px solid var(--line2);font-size:12px;color:var(--faint);line-height:1.5}
+.focus.sc .early{font-size:13.5px}
+
+/* İşçi dosyası: adımlar listesi */
+.wst{display:flex;flex-wrap:wrap;gap:6px 18px;align-items:center;margin:10px 0 18px;font-size:13.5px;color:#444}
+.wst .late{color:var(--late);font-weight:600}
+.lnk.warn{color:#8a5a00}
+.steps{max-width:900px}
+.swarn{display:flex;flex-wrap:wrap;gap:4px 8px;align-items:center;font-size:13px;color:#7a5a00;background:#fffaeb;border-radius:6px;padding:9px 12px;margin-bottom:16px}
+.swarn .lnk{color:#5c4400;font-weight:400}
+.sproc{background:#fff;border:1px solid var(--line);border-radius:10px;padding:16px 20px 10px;margin-bottom:16px}
+.sph{display:flex;align-items:center;gap:12px;margin-bottom:6px}
+.sph h2{font-size:16px;font-weight:600;margin:0}
+.sph>span{font-size:13px;color:var(--mute)}
+.spbar{flex:1;max-width:220px;height:4px;background:var(--line2);border-radius:2px;margin-left:auto;overflow:hidden}
+.spbar i{display:block;height:100%;background:var(--acc);border-radius:2px}
+.sstage{margin-top:10px}
+.ssh{font-size:11.5px;font-weight:600;letter-spacing:.04em;text-transform:uppercase;color:var(--mute);padding:6px 0;display:flex;gap:8px}
+.ssh span{font-weight:400;letter-spacing:0}
+.srow{display:grid;grid-template-columns:22px 52px 1fr auto;gap:12px;align-items:center;width:100%;text-align:left;padding:10px 6px;border-top:1px solid var(--line2);border-radius:0;font-size:14px}
+.srow:hover{background:#f7f9f9}
+.srow .sd{width:20px;height:20px;border-radius:50%;border:1.5px solid #c8c8c8;display:flex;align-items:center;justify-content:center;font-style:normal;font-size:11px;font-weight:700}
+.srow.cur .sd{border-color:var(--acc);box-shadow:inset 0 0 0 3px #fff,inset 0 0 0 10px var(--acc-soft)}
+.srow.done .sd{background:var(--acc);border-color:var(--acc);color:#fff}
+.srow.na .sd{border-style:dashed;color:#999}
+.srow.skip .sd{border-color:#d9a300;color:#8a5a00;background:#fff6d6}
+.srow .k{font:500 12.5px var(--mono);color:#555}
+.srow .t em{font-style:normal;color:var(--faint);font-size:12.5px;margin-left:4px}
+.srow.lock .t,.srow.lock .k{color:#777}
+.srow.done .t,.srow.na .t{color:#555}
+.srow .rt{display:flex;gap:14px;font-size:12.5px;color:var(--mute);white-space:nowrap}
+.srow .due.late{color:var(--late);font-weight:600}.srow .due.soon{color:#8a5a00}
+.sfold{display:flex;align-items:center;gap:8px;width:100%;padding:9px 6px;border-top:1px solid var(--line2);font-size:13px;color:var(--mute)}
+.sfold svg{color:var(--acc)}.sfold span{color:var(--acc);font-weight:600;margin-left:4px}
+.sall{margin:6px 0 8px;font-size:13px}
+/* İşlerim */
+.ibtn{display:inline-flex;align-items:center;justify-content:center;width:30px;height:30px;border-radius:6px;border:1px solid var(--line);color:#555;vertical-align:middle}
+.ibtn.on{background:var(--acc-soft);border-color:var(--acc);color:var(--acc)}
+.queue .boxhead .late{color:var(--late);font-weight:600}
+.qfilter{display:flex;flex-wrap:wrap;gap:8px}.qfilter select{flex:1 1 140px;min-width:0}
+.sc-m .ok{color:#2f6b3a;font-weight:600;display:inline-flex;align-items:center;gap:4px}
+.focus.sc .evlist{border-top:1px solid var(--line)}
+.focus.sc .evn small{font-size:12px}
+@media (max-width:700px){
+  .srow{grid-template-columns:22px 1fr;grid-template-areas:"d t" "d r";gap:2px 10px;padding:10px 2px}
+  .srow .sd{grid-area:d}.srow .k{display:none}.srow .t{grid-area:t}.srow .rt{grid-area:r;gap:10px}
+  .sproc{padding:14px 14px 8px}.spbar{max-width:120px}
+  .sc-m{flex-direction:row}
+}

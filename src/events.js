@@ -127,6 +127,9 @@ document.addEventListener("click",e=>{
     case "wsel":{const w=curWorker();const x=w&&(w.surecler||[]).flatMap(p=>p.adimlar.map(s=>({p,s}))).find(x=>x.s.id===el.dataset.s);ROUTE.mode="all";ROUTE.tile=x?key(w,x.p,x.s):null;UI.form=null;render();break;}
     case "done":completeStep(el.dataset.k,"tamam");break;
     case "bulkopen":bulkModal();break;
+    case "qfac":UI.qfAcik=!UI.qfAcik;if(!UI.qfAcik)UI.qf={st:"",ad:"",late:false};render();break;
+    case "sacik":{UI.acik=UI.acik||{};UI.acik[el.dataset.id]=!UI.acik[el.dataset.id];render();break;}
+    case "evrakgit":{const w=curWorker();const p=w&&(w.surecler||[]).find(x=>x.tur==="giris");const st=p&&p.adimlar.find(x=>x.eylem==="evrak");if(st){ROUTE.mode="all";ROUTE.tile=key(w,p,st);render();}break;}
     case "bsil":belgeKaldir(el.dataset.wid,el.dataset.b);break;
     case "doldur":{const w=DB.isciler.find(x=>x.id===el.dataset.wid);if(w)doldurIndir(w,el.dataset.kod);break;}
     case "wsort":{const k=el.dataset.s,o=UI.wsort||{k:"ad",d:1};UI.wsort={k,d:o.k===k?-o.d:1};render();break;}
