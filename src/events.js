@@ -127,6 +127,8 @@ document.addEventListener("click",e=>{
     case "wsel":{const w=curWorker();const x=w&&(w.surecler||[]).flatMap(p=>p.adimlar.map(s=>({p,s}))).find(x=>x.s.id===el.dataset.s);ROUTE.mode="all";ROUTE.tile=x?key(w,x.p,x.s):null;UI.form=null;render();break;}
     case "done":completeStep(el.dataset.k,"tamam");break;
     case "bulkopen":bulkModal();break;
+    case "yapt":{const x=findByKey(el.dataset.k);if(!x.s)break;const i=+el.dataset.i,a=new Set(x.s.isaret||[]);a.has(i)?a.delete(i):a.add(i);x.s.isaret=[...a].sort((m,n)=>m-n);save();render();break;}
+    case "prevac":UI.prevAcik=UI.prevAcik===el.dataset.k?null:el.dataset.k;render();break;
     case "qfac":UI.qfAcik=!UI.qfAcik;if(!UI.qfAcik)UI.qf={st:"",ad:"",late:false};render();break;
     case "sacik":{UI.acik=UI.acik||{};UI.acik[el.dataset.id]=!UI.acik[el.dataset.id];render();break;}
     case "evrakgit":{const w=curWorker();const p=w&&(w.surecler||[]).find(x=>x.tur==="giris");const st=p&&p.adimlar.find(x=>x.eylem==="evrak");if(st){ROUTE.mode="all";ROUTE.tile=key(w,p,st);render();}break;}

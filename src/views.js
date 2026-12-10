@@ -213,35 +213,37 @@ function yapListesi(ne){
 function focusCard(w,p,s){
   if(s.eylem==="evrak")return evrakCard(w,p,s);
   const tooEarly=s.enGec&&daysLeft(s.enGec)>0;
-  const k=key(w,p,s), form=UI.form===k;
-  const primary=s.eylem==="devret"?"Yeni şirkette kaydı aç":s.imza?"İmzalandı":"Yapıldı";
+  const k=key(w,p,s), form=UI.form===k, kapali=p.kapandi||closedStatus(s);
   const facts=factsFor(w,p,s).filter(([a])=>a!=="Son gün"&&a!=="İmza"&&a!=="IBAN"), prev=prevOpen(p,s);
-  const Y=yapListesi(s.ne), d=s.son?daysLeft(s.son):null;
-  const meta=[`<span>${ROLES[stepOwner(s)]}</span>`,
-    s.son?`<span class="${d<0?"late":d<=3?"soon":""}">${d<0?`${gunAy(s.son)}, ${-d} gün gecikti`:`${gunAy(s.son)} son gün, ${rel(s.son)}`}</span>`:"",
-    s.imza?`<span>İmza: ${esc(s.imza.replace(/\.$/,""))}</span>`:"",
-    s.opsiyonel?`<span>Gerekiyorsa</span>`:"",s.kapi?`<span>İşbaşı onayı</span>`:""].filter(Boolean).join("");
-  return `<div class="focus sc">
+  const Y=yapListesi(s.ne), d=s.son?daysLeft(s.son):null, isr=s.isaret||[];
+  const ust=[ROLES[stepOwner(s)],
+    s.son?(d<0?`<span class="late">${gunAy(s.son)} son gündü, ${-d} gün gecikti</span>`:`son gün ${gunAy(s.son)} (${rel(s.son)})`):"",
+    s.opsiyonel?"gerekiyorsa":""].filter(Boolean).join(", ");
+  const doc=s.kod&&DOCS[s.kod];
+  let belgeSatir=Y.liste.findIndex(x=>/imza|tebli|doldur|verilir|düzenlen|yazılır/i.test(x)); if(doc&&belgeSatir<0)belgeSatir=0;
+  const ekSatir=SERVER?Y.liste.findIndex(x=>/dosyaya|dekont|rapor|suret|çıktı|kayd/i.test(x)):-1;
+  const sag=i=>[doc&&i===belgeSatir?`<a class="lnk" href="${docHref(w.sirket,s.kod)}" target="_blank" rel="noopener">Belge</a>`:"",
+    doc&&i===belgeSatir&&SERVER&&!/^(A9|A10|D\d+)$/.test(s.kod)?`<button class="lnk" data-act="doldur" data-wid="${w.id}" data-kod="${s.kod}">Doldurulmuş</button>`:"",
+    i===ekSatir?`<label class="lnk">${/dekont/i.test(Y.liste[i])?"Dekont ekle":"Belge ekle"}<input type="file" class="hidden" accept="${BELGE_KABUL}" multiple data-upload data-wid="${w.id}" data-adim="${s.id}"></label>`:""].join("");
+  const L=Y.liste.length?Y.liste:[esc(s.baslik)];
+  const yuklu=SERVER?belgeler(w,{adim:s.id}):[];
+  return `<div class="focus sc s4">
     <div class="sc-h">${s.kod?`<span class="c">${s.kod}</span>`:""}<h2>${esc(s.baslik)}</h2></div>
-    <div class="sc-m">${meta}</div>
-    ${Y.liste.length>1?`<ol class="yap">${Y.liste.map(x=>`<li>${x}</li>`).join("")}</ol>`:`<p class="yap1">${Y.liste[0]||""}</p>`}
+    <div class="s4-ust">${ust}</div>
+    <ul class="s4-l">${L.map((x,i)=>`<li class="${isr.includes(i)?"on":""}"><button class="bx" data-act="yapt" data-k="${k}" data-i="${i}" aria-pressed="${isr.includes(i)}" ${kapali?"disabled":""}>${isr.includes(i)||kapali&&closedStatus(s)?ic("check",13):""}</button><span class="s4t">${x}</span><span class="sg">${sag(i)}</span></li>`).join("")}</ul>
     ${s.eylem==="hesap"?hesapHtml(w,p):""}
     ${facts.length?`<dl class="sc-f">${facts.map(([a,b])=>`<dt>${a}</dt><dd>${b}</dd>`).join("")}</dl>`:""}
-    ${prev.length&&!p.kapandi?`<details class="sc-w"><summary>${ic("alert",15)} ${prev.length} önceki adım henüz bitmedi</summary><div>${prev.map(o=>`<button class="lnk" data-act="tile" data-k="${key(w,p,o)}"><b>${esc(tileCode(o))}</b> ${esc(o.baslik)}</button>`).join("")}<p>${s.kapi?"Bunlar bitmeden işçinin sahaya çıkması önerilmez. ":""}Yine de işaretleyebilirsiniz; eksik adımlar dosyada uyarı olarak kalır.</p></div></details>`:""}
-    ${p.kapandi?"":tooEarly?`<div class="early">${ic("lock",16)} En erken <b>${gunAy(s.enGec)}</b> tarihinde yapılabilir.</div>`:`
-    <div class="acts">
-      <button class="btn p" data-act="${s.eylem==="devret"?"devret":"done"}" data-k="${k}">${ic("check",17)} ${primary}</button>
-      ${s.kod&&DOCS[s.kod]?`<a class="btn" href="${docHref(w.sirket,s.kod)}" target="_blank" rel="noopener">${ic("print",16)} Belge</a>`:""}${doldurBtn(w,s.kod)}
-    </div>
-    ${form?`<div class="formrow">
+    ${yuklu.length?`<div class="s4-y">${yuklu.map(b=>`<span>${ic("doc",14)}<a href="${belgeUrl(w,b)}" target="_blank" rel="noopener">${esc(b.ad)}</a><button class="lnk mute" data-act="bsil" data-wid="${w.id}" data-b="${b.id}">kaldır</button></span>`).join("")}</div>`:""}
+    ${p.kapandi?"":tooEarly?`<div class="early">${ic("lock",16)} En erken <b>${gunAy(s.enGec)}</b> tarihinde yapılabilir.</div>`:form?`<div class="formrow">
       <label class="fld"><span>Yapıldığı tarih</span><input class="inp mono" type="date" id="fDate" value="${today()}" max="${today()}"></label>
       <label class="fld"><span>Not <em>(belge no, tanık, açıklama)</em></span><input class="inp" id="fNote"></label>
       <div style="display:flex;gap:8px"><button class="btn" data-act="formclose">Vazgeç</button><button class="btn p" data-act="doneform" data-k="${k}">Kaydet</button></div>
-    </div>`:`<div class="more">
-      ${s.eylem!=="devret"?`<button class="lnk" data-act="formopen" data-k="${k}">Başka tarih veya not ile kaydet</button>`:""}
-      ${s.opsiyonel?`<button class="lnk mute" data-act="na" data-k="${k}">Bu işçi için gerekmiyor</button>`:""}
-    </div>`}`}
-    ${belgeKutusu(w,{adim:s.id})}
+    </div>`:`<div class="s4-a">
+      <button class="btn p" data-act="${s.eylem==="devret"?"devret":"done"}" data-k="${k}">${ic("check",16)} ${s.eylem==="devret"?"Yeni şirkette kaydı aç":"Tamamlandı"}</button>
+      ${prev.length?`<button class="s4-w" data-act="prevac" data-k="${k}">${ic("alert",15)} ${prev.length} önceki adım eksik</button>`:""}
+    </div>
+    ${prev.length&&UI.prevAcik===k?`<div class="s4-p">${prev.map(o=>`<button class="lnk" data-act="tile" data-k="${key(w,p,o)}"><b>${esc(tileCode(o))}</b> ${esc(o.baslik)}</button>`).join("")}<p>${s.kapi?"Bunlar bitmeden işçinin sahaya çıkması önerilmez. ":""}Yine de işaretleyebilirsiniz; eksik adımlar dosyada uyarı olarak kalır.</p></div>`:""}
+    <div class="more">${s.eylem!=="devret"?`<button class="lnk" data-act="formopen" data-k="${k}">Başka tarih veya not ile kaydet</button>`:""}${s.opsiyonel?`<button class="lnk mute" data-act="na" data-k="${k}">Bu işçi için gerekmiyor</button>`:""}${SERVER&&ekSatir<0?`<label class="lnk">Belge ekle<input type="file" class="hidden" accept="${BELGE_KABUL}" multiple data-upload data-wid="${w.id}" data-adim="${s.id}"></label>`:""}</div>`}
     ${Y.dayanak.length?`<div class="sc-d">Dayanak: ${Y.dayanak.map(esc).join("; ")}</div>`:""}
   </div>`;
 }
