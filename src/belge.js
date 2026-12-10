@@ -128,7 +128,7 @@ function doldurAlanlari(w){
     ucret:u?money(u)+" TL":"",ucretyazi:tlYazi(u),ucretturu:u?(I.ucretTuru==="gunluk"?"günlük brüt":"aylık brüt"):""};
 }
 async function doldurIndir(w,kod){
-  if(!SERVER){toast("Doldurulmuş belge ofis sunucusundan açıldığında indirilir.");return;}
+  if(!SERVER){toast("Doldurulmuş belge ofis sunucusunda çalışır: belge, sunucudaki şablonla ve işçinin bilgileriyle orada doldurulur. Bu kopyada (internet sitesi veya tek dosya) yapılamaz.");return;}
   try{
     const r=await fetch(`api/doldur/${encodeURIComponent(w.id)}`,{method:"POST",credentials:"same-origin",headers:{"Content-Type":"application/json"},
       body:JSON.stringify({kod,kisi:fullName(w),alanlar:doldurAlanlari(w)})});
@@ -137,5 +137,5 @@ async function doldurIndir(w,kod){
     saveBlob(await r.blob(),temizAd(`${COMPANIES[w.sirket].klasor} ${kod} ${DOCS[kod]} - ${fullName(w)}`)+".docx");
   }catch(e){toast("Sunucuya ulaşılamadı; belge indirilemedi.");}
 }
-function doldurBtn(w,kod,cls){return SERVER&&kod&&DOCS[kod]&&!/^(A9|A10|D\d+)$/.test(kod)
+function doldurBtn(w,kod,cls){return kod&&DOCS[kod]&&!/^(A9|A10|D\d+)$/.test(kod)
   ?`<button class="btn ${cls||""}" data-act="doldur" data-wid="${w.id}" data-kod="${kod}">${ic("doc",cls==="xl"?19:16)} Doldurulmuş indir</button>`:"";}

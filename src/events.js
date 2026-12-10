@@ -39,7 +39,7 @@ function evrakSet(k,e,val){
 }
 function undoStep(k){
   const {w,p,s}=findByKey(k);if(!s)return;
-  if(p.adimlar.some(o=>o.id!==s.id&&closedStatus(o)&&(o.kayit||"")>(s.kayit||""))){toast("Bundan sonra işaretlenmiş adımlar var; önce onları geri alın.");return;}
+  if((s.eylem==="devret"||p.tur==="ayrilis")&&p.adimlar.some(o=>o.id!==s.id&&closedStatus(o)&&(o.kayit||"")>(s.kayit||""))){toast("Bundan sonra işaretlenmiş adımlar var; önce onları geri alın.");return;}
   if(s.eylem==="devret"&&w.durum==="devredildi"){
     const nw=DB.isciler.find(x=>x.oncekiKayit===w.id&&x.durum==="aktif");
     const esik=s.kayit?new Date(Date.parse(s.kayit)+5000).toISOString():"";
@@ -129,6 +129,7 @@ document.addEventListener("click",e=>{
     case "bulkopen":bulkModal();break;
     case "yapt":{const x=findByKey(el.dataset.k);if(!x.s)break;const i=+el.dataset.i,a=new Set(x.s.isaret||[]);a.has(i)?a.delete(i):a.add(i);x.s.isaret=[...a].sort((m,n)=>m-n);save();render();break;}
     case "prevac":UI.prevAcik=UI.prevAcik===el.dataset.k?null:el.dataset.k;render();break;
+    case "sunucugerek":toast("Taranmış belge yükleme ofis sunucusunda çalışır; belgeler sunucu bilgisayarında saklanır. Bu kopyada (internet sitesi veya tek dosya) yapılamaz.");break;
     case "qfac":UI.qfAcik=!UI.qfAcik;if(!UI.qfAcik)UI.qf={st:"",ad:"",late:false};render();break;
     case "sacik":{UI.acik=UI.acik||{};UI.acik[el.dataset.id]=!UI.acik[el.dataset.id];render();break;}
     case "evrakgit":{const w=curWorker();const p=w&&(w.surecler||[]).find(x=>x.tur==="giris");const st=p&&p.adimlar.find(x=>x.eylem==="evrak");if(st){ROUTE.mode="all";ROUTE.tile=key(w,p,st);render();}break;}

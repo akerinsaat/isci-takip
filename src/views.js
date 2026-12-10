@@ -221,10 +221,11 @@ function focusCard(w,p,s){
     s.opsiyonel?"gerekiyorsa":""].filter(Boolean).join(", ");
   const doc=s.kod&&DOCS[s.kod];
   let belgeSatir=Y.liste.findIndex(x=>/imza|tebli|doldur|verilir|düzenlen|yazılır/i.test(x)); if(doc&&belgeSatir<0)belgeSatir=0;
-  const ekSatir=SERVER?Y.liste.findIndex(x=>/dosyaya|dekont|rapor|suret|çıktı|kayd/i.test(x)):-1;
+  const ekSatir=Y.liste.findIndex(x=>/dosyaya|dekont|rapor|suret|çıktı|kayd/i.test(x));
+  const ekle=t=>SERVER?`<label class="lnk">${t}<input type="file" class="hidden" accept="${BELGE_KABUL}" multiple data-upload data-wid="${w.id}" data-adim="${s.id}"></label>`:`<button class="lnk" data-act="sunucugerek">${t}</button>`;
   const sag=i=>[doc&&i===belgeSatir?`<a class="lnk" href="${docHref(w.sirket,s.kod)}" target="_blank" rel="noopener">Belge</a>`:"",
-    doc&&i===belgeSatir&&SERVER&&!/^(A9|A10|D\d+)$/.test(s.kod)?`<button class="lnk" data-act="doldur" data-wid="${w.id}" data-kod="${s.kod}">Doldurulmuş</button>`:"",
-    i===ekSatir?`<label class="lnk">${/dekont/i.test(Y.liste[i])?"Dekont ekle":"Belge ekle"}<input type="file" class="hidden" accept="${BELGE_KABUL}" multiple data-upload data-wid="${w.id}" data-adim="${s.id}"></label>`:""].join("");
+    doc&&i===belgeSatir&&!/^(A9|A10|D\d+)$/.test(s.kod)?`<button class="lnk" data-act="doldur" data-wid="${w.id}" data-kod="${s.kod}">Doldurulmuş</button>`:"",
+    i===ekSatir?ekle(/dekont/i.test(Y.liste[i])?"Dekont ekle":"Belge ekle"):""].join("");
   const L=Y.liste.length?Y.liste:[esc(s.baslik)];
   const yuklu=SERVER?belgeler(w,{adim:s.id}):[];
   return `<div class="focus sc s4">
@@ -243,7 +244,7 @@ function focusCard(w,p,s){
       ${prev.length?`<button class="s4-w" data-act="prevac" data-k="${k}">${ic("alert",15)} ${prev.length} önceki adım eksik</button>`:""}
     </div>
     ${prev.length&&UI.prevAcik===k?`<div class="s4-p">${prev.map(o=>`<button class="lnk" data-act="tile" data-k="${key(w,p,o)}"><b>${esc(tileCode(o))}</b> ${esc(o.baslik)}</button>`).join("")}<p>${s.kapi?"Bunlar bitmeden işçinin sahaya çıkması önerilmez. ":""}Yine de işaretleyebilirsiniz; eksik adımlar dosyada uyarı olarak kalır.</p></div>`:""}
-    <div class="more">${s.eylem!=="devret"?`<button class="lnk" data-act="formopen" data-k="${k}">Başka tarih veya not ile kaydet</button>`:""}${s.opsiyonel?`<button class="lnk mute" data-act="na" data-k="${k}">Bu işçi için gerekmiyor</button>`:""}${SERVER&&ekSatir<0?`<label class="lnk">Belge ekle<input type="file" class="hidden" accept="${BELGE_KABUL}" multiple data-upload data-wid="${w.id}" data-adim="${s.id}"></label>`:""}</div>`}
+    <div class="more">${s.eylem!=="devret"?`<button class="lnk" data-act="formopen" data-k="${k}">Başka tarih veya not ile kaydet</button>`:""}${s.opsiyonel?`<button class="lnk mute" data-act="na" data-k="${k}">Bu işçi için gerekmiyor</button>`:""}${ekSatir<0?ekle("Belge ekle"):""}</div>`}
     ${Y.dayanak.length?`<div class="sc-d">Dayanak: ${Y.dayanak.map(esc).join("; ")}</div>`:""}
   </div>`;
 }
@@ -343,7 +344,7 @@ function viewWorker(){
   const chip=(a,b,cls="")=>`<span class="chip ${cls}">${a}${b?` <b>${b}</b>`:""}</span>`;
   return `<div class="wsplit">${workerListPane(w)}<div class="wmain">
   <div class="whd"><div><h1>${esc(fullName(w))}</h1><div class="sub">${esc(w.is.gorev||"Görev girilmedi")}, ${esc(santiyeAdi(w.sirket,w.is.santiye))}${w.sirket!==DB.aktif?", "+co.ad:""}</div></div>
-    <div class="r">${dlMenu("dl-w",[["kp","Personel kartı","p"],["vp","İşe başlama evrakları","p"],["sx","İşlem kaydı","x"],["sp","İşlem kaydı","p"]].concat(SERVER?[["az","Bütün dosya (klasörlü arşiv)","z"]]:[]))}<button class="btn" data-act="editw">${ic("edit",16)} Düzenle</button>${w.durum==="aktif"?`<button class="btn p" data-act="procmenu">${ic("plus",16)} Yeni işlem</button>`:""}</div></div>
+    <div class="r">${dlMenu("dl-w",[["kp","Personel kartı","p"],["vp","İşe başlama evrakları","p"],["sx","İşlem kaydı","x"],["sp","İşlem kaydı","p"]].concat([["az","Bütün dosya (klasörlü arşiv)","z"]]))}<button class="btn" data-act="editw">${ic("edit",16)} Düzenle</button>${w.durum==="aktif"?`<button class="btn p" data-act="procmenu">${ic("plus",16)} Yeni işlem</button>`:""}</div></div>
   <div class="wst"><span class="${h.c==="late"?"late":""}">${h.t}${h.s?`, ${h.s}`:""}</span>
     ${D.eksik.length&&w.durum==="aktif"?`<button class="lnk warn" data-act="evrakgit">${D.eksik.length} evrak eksik</button>`:""}
     ${m.length&&w.durum==="aktif"?`<button class="lnk warn" data-act="editw">Eksik bilgi: ${m.map(x=>x.ad).join(", ")}</button>`:""}</div>
@@ -396,7 +397,7 @@ function workerAll(w){
     return `<tr class="proc"><td colspan="5">${esc(p.baslik)}<small>${esc(p.ozet||"")}${p.kapandi?`, ${tr(p.kapandi)} tarihinde tamamlandı`:`, ${pr.d} / ${pr.t}`}</small></td></tr>`+
       stages.map(sg=>{const ss=p.adimlar.filter(s=>s.stage===sg);return `<tr class="grp"><td colspan="5">${names[sg]}<span>${ss.filter(closedStatus).length} / ${ss.length}</span></td></tr>`+
         ss.map(s=>{const st=stepState(p,s);const cls=p.kapandi?"":st==="cur"?"cur click":st==="lock"?"lock click":"";
-          const undo=lastDone&&lastDone.id===s.id&&!p.kapandi&&s.kayit?` <button class="lnk mute" style="font-size:12.5px;margin-left:8px" data-act="undo" data-k="${key(w,p,s)}">geri al</button>`:"";
+          const undo=s.kayit?` <button class="lnk mute" style="font-size:12.5px;margin-left:8px" data-act="undo" data-k="${key(w,p,s)}">geri al</button>`:"";
           return `<tr class="${cls}" ${!closedStatus(s)&&!p.kapandi?`tabindex="0" data-act="tile" data-k="${key(w,p,s)}"`:""}><td class="code">${s.kod||"—"}</td><td>${esc(s.baslik)}${s.kapi?'<span class="gatemark">işbaşı onayı</span>':""}${s.opsiyonel?'<span class="opt">gerekiyorsa</span>':""}</td><td class="who">${ROLES[stepOwner(s)]}</td><td>${dueCell(s)}</td><td>${statusCell(p,s)}${undo}</td></tr>`;}).join("");}).join("");
   }).join("");
   return `<div class="box"><table class="t"><thead><tr><th style="width:70px">Belge</th><th>Adım</th><th style="width:170px">Sorumlu</th><th style="width:120px">Son gün</th><th style="width:230px">Durum</th></tr></thead><tbody>${rows}</tbody></table></div>`;
@@ -435,7 +436,7 @@ function tileDetail(w,p,s){
   if(st==="done"||st==="na"){
     lbl=st==="done"?"Tamamlandı":"Bu işçi için gerekmedi";
     body=`<dl class="sc-f"><dt>Tarih</dt><dd>${gunAy(s.tarih)}${s.saat?", "+esc(s.saat):""}</dd><dt>İşaretleyen</dt><dd>${esc(s.kisi||"—")}${s.kisiRol?`<span class="who">, ${ROLES[s.kisiRol]||""}</span>`:""}</dd>${s.not?`<dt>Not</dt><dd>${esc(s.not)}</dd>`:""}</dl>
-      ${belgeKutusu(w,{adim:s.id})}<div class="acts">${doc}${lastDone&&lastDone.id===s.id&&!p.kapandi&&s.kayit?`<button class="btn" data-act="undo" data-k="${k}">Geri al</button>`:""}</div>`;
+      ${belgeKutusu(w,{adim:s.id})}<div class="acts">${doc}${s.kayit?`<button class="btn" data-act="undo" data-k="${k}">Geri al</button>`:""}</div>`;
   }else{
     lbl="Süreç kapandı";
     body=`<p class="yap1">${s.ne}</p><div class="acts">${doc}</div>`;
