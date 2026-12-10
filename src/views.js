@@ -190,12 +190,14 @@ function evrakCard(w,p,s){
     const right=st==="tamam"?`teslim ${shortDate(r.tarih)}${r.kisi?", "+esc(shortName(r.kisi)):""}`:st==="na"?"gerekmiyor":e.ops?(e.k==="ehliyet"?"varsa":"gerekiyorsa"):`<span class="ev-miss">eksik</span>`;
     return `<div class="ev ${st||""}${e.ops?" ops":""}"><button class="evb" data-act="evr" data-k="${k}" data-e="${e.k}" aria-pressed="${st==="tamam"}" aria-label="${esc(e.ad)}">${st==="tamam"?ic("check",14):""}</button>
       <div class="evn">${esc(e.ad)}${e.not?`<small>${esc(e.not)}</small>`:""}</div>
-      <div class="evr">${right}${!st?` <button class="lnk mute" data-act="evrna" data-k="${k}" data-e="${e.k}">gerekmiyor</button>`:st==="na"?` <button class="lnk mute" data-act="evr" data-k="${k}" data-e="${e.k}">geri al</button>`:""}</div></div>`;}).join("");
+      <div class="evr">${right}${!st?` <button class="lnk mute" data-act="evrna" data-k="${k}" data-e="${e.k}">gerekmiyor</button>`:st==="na"?` <button class="lnk mute" data-act="evr" data-k="${k}" data-e="${e.k}">geri al</button>`:""}${SERVER&&st!=="na"?(()=>{const n=belgeler(w,{evrak:e.k}).length;return ` <label class="lnk evup" title="Taranmış hâlini ekle">${ic("doc",14)}${n?n:"ekle"}<input type="file" class="hidden" accept="${BELGE_KABUL}" multiple data-upload data-wid="${w.id}" data-evrak="${e.k}"></label>`;})():""}</div></div>`;}).join("");
+  const evDosya=SERVER?belgeler(w).filter(b=>b.evrak):[];
   return `<div class="focus">
     <div class="lbl">${closedStatus(s)?"Tamamlandı":"İşe başlama"}<span class="lr">Sorumlu: ${ROLES[stepOwner(s)]}</span></div>
     <h2><span class="c">Evrak</span>İşe başlama evrakları</h2>
     <div class="sub">${esc(fullName(w))}, ${D.done} / ${D.req} zorunlu belge tamam${D.eksik.length?`, ${D.eksik.length>3?D.eksik.length+" belge eksik":"eksik: "+D.eksik.map(e=>esc(e.ad)).join(", ")}`:""}</div>
     <div class="evlist">${rows}</div>
+    ${evDosya.length?`<div class="bkutu"><b class="bh">Taranmış evrak</b>${evDosya.map(b=>`<div class="bsat">${ic("doc",15)}<span class="bev">${esc((EVRAK.find(e=>e.k===b.evrak)||{}).ad||"")}</span><a href="${belgeUrl(w,b)}" target="_blank" rel="noopener">${esc(b.ad)}</a><small>${kb(b.boyut)}</small><button class="lnk mute" data-act="bsil" data-wid="${w.id}" data-b="${b.id}">kaldır</button></div>`).join("")}</div>`:""}
     ${p.kapandi||closedStatus(s)?"":`<div class="more">${D.eksik.length?`<button class="lnk mute" data-act="evrakeksik" data-k="${k}">Eksik evrakla kapat</button>`:`<button class="btn p" data-act="done" data-k="${k}">${ic("check",17)} Zorunlu evrak tamam, adımı kapat</button>`}</div>`}
   </div>`;
 }
@@ -213,6 +215,7 @@ function focusCard(w,p,s){
     <p class="todo">${s.ne}</p>
     ${s.eylem==="hesap"?hesapHtml(w,p):""}
     ${facts.length?`<div class="facts">${facts.map(([a,b])=>`<div><small>${a}</small>${b}</div>`).join("")}</div>`:""}
+    ${belgeKutusu(w,{adim:s.id})}
     ${prev.length&&!p.kapandi?`<div class="missing">${ic("alert",16)}<div><b>Önce şu adımlar tamamlanmalı:</b> ${prev.map(o=>`<b>${esc(tileCode(o))}</b> ${esc(o.baslik)}`).join(", ")}.<br>${s.kapi?"Bunlar bitmeden işçinin sahaya çıkması önerilmez. ":""}Yine de işaretleyebilirsiniz; eksik adımlar işçinin dosyasında uyarı olarak kalır.</div></div>`:""}
     ${p.kapandi?"":tooEarly?`<div class="early">${ic("lock",16)} Bu adım en erken <b>${tr(s.enGec)}</b> tarihinde yapılabilir.</div>`:`
     <div class="acts">
@@ -327,7 +330,7 @@ function viewWorker(){
   const chip=(a,b,cls="")=>`<span class="chip ${cls}">${a}${b?` <b>${b}</b>`:""}</span>`;
   return `<div class="wsplit">${workerListPane(w)}<div class="wmain">
   <div class="whd"><div><h1>${esc(fullName(w))}</h1><div class="sub">${esc(w.is.gorev||"Görev girilmedi")}, ${esc(santiyeAdi(w.sirket,w.is.santiye))}${w.sirket!==DB.aktif?", "+co.ad:""}</div></div>
-    <div class="r">${dlMenu("dl-w",[["kp","Personel kartı","p"],["vp","İşe başlama evrakları","p"],["sx","İşlem kaydı","x"],["sp","İşlem kaydı","p"]])}<button class="btn" data-act="editw">${ic("edit",16)} Düzenle</button>${w.durum==="aktif"?`<button class="btn p" data-act="procmenu">${ic("plus",16)} Yeni işlem</button>`:""}</div></div>
+    <div class="r">${dlMenu("dl-w",[["kp","Personel kartı","p"],["vp","İşe başlama evrakları","p"],["sx","İşlem kaydı","x"],["sp","İşlem kaydı","p"]].concat(SERVER?[["az","Bütün dosya (klasörlü arşiv)","z"]]:[]))}<button class="btn" data-act="editw">${ic("edit",16)} Düzenle</button>${w.durum==="aktif"?`<button class="btn p" data-act="procmenu">${ic("plus",16)} Yeni işlem</button>`:""}</div></div>
   <div class="chips">${chip("Sözleşme",w.kararlar.sozlesme)}${chip("İlk çalışma",tr(w.is.baslama)||"—")}${chip("T.C.",maskTc(w.kimlik.tc))}${chip(h.t,"",h.c==="late"?"late":"")}${g&&!onSite(w)?chip("Tamamlanan",`${done.d} / ${done.t}`):""}
     ${D.eksik.length&&w.durum==="aktif"?chip("Eksik evrak: "+D.eksik.map(e=>esc(e.ad)).join(", "),"","warn"):""}
     ${m.length&&w.durum==="aktif"?`<button class="chip warn" data-act="editw">Eksik bilgi: ${m.map(x=>x.ad).join(", ")}</button>`:""}</div>
@@ -419,7 +422,7 @@ function tileDetail(w,p,s){
   if(st==="done"||st==="na"){
     lbl=st==="done"?"Tamamlandı":"Bu işçi için gerekmedi";
     body=`<div class="facts"><div><small>Tarih</small>${tr(s.tarih)}${s.saat?", "+esc(s.saat):""}</div><div><small>İşaretleyen</small>${esc(s.kisi||"—")}${s.kisiRol?`<span class="who">, ${ROLES[s.kisiRol]||""}</span>`:""}</div>${s.not?`<div><small>Not</small>${esc(s.not)}</div>`:""}</div>
-      <div class="acts">${doc}${lastDone&&lastDone.id===s.id&&!p.kapandi&&s.kayit?`<button class="btn" data-act="undo" data-k="${k}">Geri al</button>`:""}</div>`;
+      ${belgeKutusu(w,{adim:s.id})}<div class="acts">${doc}${lastDone&&lastDone.id===s.id&&!p.kapandi&&s.kayit?`<button class="btn" data-act="undo" data-k="${k}">Geri al</button>`:""}</div>`;
   }else{
     lbl="Süreç kapandı";
     body=`<p class="todo">${s.ne}</p><div class="acts">${doc}</div>`;

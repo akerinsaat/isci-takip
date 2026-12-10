@@ -41,6 +41,13 @@ Pencere açık kaldığı sürece uygulama çalışır. Bilgisayar yeniden başl
 - `veri` klasörünü haftada bir harici bir diske ya da şirketin yedek alanına kopyalayın.
 - Hiçbir veri bu bilgisayarın dışına gönderilmez.
 
+## Taranmış belgeler ve işçi arşivi
+
+- Her adımın ve her işe başlama evrakının kartında "Taranmış belge veya fotoğraf ekle" düğmesi vardır. PDF, fotoğraf (JPG, PNG, HEIC), Word, Excel ve metin dosyası yüklenebilir; tek dosya en çok 25 MB.
+- Dosyalar `veri/belgeler/` klasöründe işçi başına ayrı klasörde durur. Kayıttan "kaldır" denen belge diskten silinmez.
+- İşçi dosyasındaki İndir menüsünden **Bütün dosya (klasörlü arşiv)** seçilince zip iner. İçinde numaralı klasörler (01 İşe başlama evrakları, 02 İşe giriş, sonra diğer süreçler) ve yazdırılabilir `00 Dizin.html` vardır. Fiziki dosya bu dizindeki numaralarla sıralanır.
+- `veri` klasörü yedeklenirken `belgeler` de kopyalanmalıdır; uygulamanın kendi yedekleri yalnız kayıtları kapsar.
+
 ## Yedekten geri dönme
 
 En kolay yol uygulamanın içinden: yönetici Ayarlar > Yedek bölümünde **Sunucudaki yedekler** düğmesine basar, tarihi seçer ve onaylar. Bütün kullanıcılarda kayıtlar seçilen yedeğe döner; geri dönmeden önceki durum da ayrıca yedeklenir.

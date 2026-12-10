@@ -20,11 +20,12 @@ Kayıtlar bu klasördeki "veri" klasöründe tutulur:
     veri/yedek/               günlük yedekler (son 90 gün)
     veri/yedek/saatlik/       saatlik yedekler (son 7 gün)
     veri/islem-gunlugu.txt    kim, ne zaman, neyi değiştirdi / giriş yaptı
+    veri/belgeler/<işçi>/     yüklenen taranmış belgeler (silinmez)
     veri/ayar.json            şifre özetleri
     veri/oturumlar.json       açık oturumlar (yeniden başlatmada düşmesin diye)
 Hiçbir veri bu bilgisayarın dışına gönderilmez.
 """
-import argparse, copy, datetime, getpass, hashlib, hmac, http.server, json, os, secrets, socket, socketserver, sys, threading, time, urllib.parse
+import argparse, copy, io, re, zipfile, datetime, getpass, hashlib, hmac, http.server, json, os, secrets, socket, socketserver, sys, threading, time, urllib.parse
 
 KOK = os.path.dirname(os.path.abspath(__file__))
 VERI = os.path.join(KOK, "veri")
@@ -34,6 +35,11 @@ KAYIT = os.path.join(VERI, "kayitlar.json")
 AYAR = os.path.join(VERI, "ayar.json")
 OTURUM_DOSYASI = os.path.join(VERI, "oturumlar.json")
 GUNLUK = os.path.join(VERI, "islem-gunlugu.txt")
+BELGELER = os.path.join(VERI, "belgeler")
+MAKS_BELGE = 25 * 1024 * 1024
+TURLER = {".pdf": "application/pdf", ".jpg": "image/jpeg", ".jpeg": "image/jpeg", ".png": "image/png", ".heic": "image/heic",
+          ".docx": "application/vnd.openxmlformats-officedocument.wordprocessingml.document", ".doc": "application/msword",
+          ".xlsx": "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet", ".txt": "text/plain; charset=utf-8"}
 UYGULAMA_ADAYLARI = [os.path.join(KOK, "İşçi Takip.html"), os.path.join(KOK, "İşçi Takip Uygulaması.html"), os.path.join(KOK, "..", "dist", "İşçi Takip.html")]
 BELGE_KLASORU = os.path.join(KOK, "İşçi Belge Seti")
 OTURUM_SURESI = 12 * 3600
@@ -538,6 +544,11 @@ class Isleyici(http.server.BaseHTTPRequestHandler):
                             p = os.path.join(klasor, x)
                             liste.append({"ad": x, "tur": tur, "boyut": os.path.getsize(p), "zaman": int(os.path.getmtime(p) * 1000)})
             return self.json(200, liste)
+        if yol.startswith("/api/belge/"):
+            p = yol[len("/api/belge/"):].split("/")
+            if len(p) != 2:
+                return self.json(404, {"hata": "Bulunamadı"})
+            return self.belge_ver(uid, p[0], p[1])
         if yol.startswith("/İşçi Belge Seti/"):
             return self.belge(yol[len("/İşçi Belge Seti/"):])
         return self.gonder(404, "Bulunamadı", "text/plain; charset=utf-8")
@@ -567,6 +578,8 @@ class Isleyici(http.server.BaseHTTPRequestHandler):
         var, uid = self.oturum()
         if not var:
             return self.json(401, {"hata": "oturum"})
+        if yol == "/api/belge-yukle":
+            return self.belge_yukle(uid, urllib.parse.parse_qs(urllib.parse.urlsplit(self.path).query))
         try:
             govde = json.loads(self.govde_oku().decode("utf-8") or "{}")
         except (ValueError, UnicodeDecodeError):
@@ -577,7 +590,104 @@ class Isleyici(http.server.BaseHTTPRequestHandler):
             return self.geri_yukle(uid, govde)
         if yol == "/api/sifirla":
             return self.sifirla(uid, govde)
+        if yol.startswith("/api/arsiv/"):
+            return self.arsiv(uid, yol[len("/api/arsiv/"):], govde)
         return self.json(404, {"hata": "Bulunamadı"})
+
+    # --- yüklenen belgeler
+    def isci_gorur(self, uid, isci):
+        """İşçi kaydı var ve kişi bu işçinin şirketini görebiliyor mu."""
+        if not re.fullmatch(r"[A-Za-z0-9_-]{1,64}", isci or ""):
+            return None
+        veri = CUR["veri"] or {}
+        w = next((x for x in veri.get("isciler") or [] if x.get("id") == isci), None)
+        if not w:
+            return None
+        u = kullanici(veri, uid)
+        if u is None or u.get("yonetici") or w.get("sirket") in sirketleri(u):
+            return w
+        return None
+
+    def belge_yolu(self, isci, fid):
+        if not re.fullmatch(r"[a-f0-9]{16}", fid or ""):
+            return None
+        klasor = os.path.join(BELGELER, isci)
+        if not os.path.isdir(klasor):
+            return None
+        for ad in os.listdir(klasor):
+            if ad.startswith(fid + "__"):
+                return os.path.join(klasor, ad)
+        return None
+
+    def belge_yukle(self, uid, q):
+        isci = (q.get("isci") or [""])[0]
+        ad = os.path.basename((q.get("ad") or ["belge"])[0]).strip() or "belge"
+        ad = re.sub(r'[\\/:*?"<>|\x00-\x1f]', "_", ad)[:120]
+        w = self.isci_gorur(uid, isci)
+        if not w:
+            return self.json(404, {"hata": "İşçi kaydı bulunamadı."})
+        uzanti = os.path.splitext(ad)[1].lower()
+        if uzanti not in TURLER:
+            return self.json(415, {"hata": "Yalnız PDF, fotoğraf (JPG, PNG, HEIC), Word, Excel ve metin dosyası yüklenebilir."})
+        try:
+            veri = self.govde_oku(MAKS_BELGE)
+        except ValueError:
+            return self.json(413, {"hata": "Dosya 25 MB'tan büyük olamaz."})
+        if not veri:
+            return self.json(400, {"hata": "Dosya boş."})
+        fid = secrets.token_hex(8)
+        klasor = os.path.join(BELGELER, isci)
+        try:
+            os.makedirs(klasor, exist_ok=True)
+            gecici = os.path.join(klasor, ".%s.tmp" % fid)
+            with open(gecici, "wb") as f:
+                f.write(veri)
+                f.flush()
+                os.fsync(f.fileno())
+            os.replace(gecici, os.path.join(klasor, "%s__%s" % (fid, ad)))
+        except OSError:
+            return self.json(507, {"hata": "Belge diske yazılamadı. Diskte yer kalmamış olabilir."})
+        u = kullanici(CUR["veri"], uid)
+        gunluk(u.get("ad") if u else "kurulum", self.client_address[0],
+               "belge yükledi: %s %s, %s (%d KB)" % ((w.get("kimlik") or {}).get("ad", ""), (w.get("kimlik") or {}).get("soyad", ""), ad, len(veri) // 1024))
+        return self.json(200, {"id": fid, "ad": ad, "boyut": len(veri)})
+
+    def belge_ver(self, uid, isci, fid):
+        if not self.isci_gorur(uid, isci):
+            return self.json(404, {"hata": "Bulunamadı"})
+        p = self.belge_yolu(isci, fid)
+        if not p:
+            return self.json(404, {"hata": "Belge bulunamadı."})
+        with open(p, "rb") as f:
+            veri = f.read()
+        ad = os.path.basename(p).split("__", 1)[1]
+        return self.gonder(200, veri, TURLER.get(os.path.splitext(ad)[1].lower(), "application/octet-stream"),
+                           {"Content-Disposition": "inline; filename*=UTF-8''%s" % urllib.parse.quote(ad)})
+
+    def arsiv(self, uid, isci, govde):
+        """İşçinin dosyası: istemcinin verdiği klasör düzeniyle zip."""
+        w = self.isci_gorur(uid, isci)
+        if not w:
+            return self.json(404, {"hata": "İşçi kaydı bulunamadı."})
+        kok = re.sub(r'[\\/:*?"<>|\x00-\x1f]', "_", str(govde.get("kok") or "Arşiv"))[:100]
+        def guvenli(y):
+            parcalar = [re.sub(r'[\\:*?"<>|\x00-\x1f]', "_", x).strip() for x in str(y).replace("\\", "/").split("/")]
+            parcalar = [x[:120] for x in parcalar if x and x not in (".", "..")]
+            return "/".join(parcalar)
+        tampon = io.BytesIO()
+        with zipfile.ZipFile(tampon, "w", zipfile.ZIP_DEFLATED) as z:
+            for e in govde.get("ekler") or []:
+                y = guvenli(e.get("yol"))
+                if y:
+                    z.writestr(kok + "/" + y, str(e.get("icerik") or "").encode("utf-8"))
+            for d in govde.get("dosyalar") or []:
+                y, p = guvenli(d.get("yol")), self.belge_yolu(isci, d.get("id"))
+                if y and p:
+                    z.write(p, kok + "/" + y)
+        u = kullanici(CUR["veri"], uid)
+        gunluk(u.get("ad") if u else "kurulum", self.client_address[0], "arşiv indirdi: %s" % kok)
+        return self.gonder(200, tampon.getvalue(), "application/zip",
+                           {"Content-Disposition": "attachment; filename*=UTF-8''%s" % urllib.parse.quote(kok + ".zip")})
 
     def giris(self):
         ip = self.client_address[0]

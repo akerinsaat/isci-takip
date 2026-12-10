@@ -127,6 +127,7 @@ document.addEventListener("click",e=>{
     case "wsel":{const w=curWorker();const x=w&&(w.surecler||[]).flatMap(p=>p.adimlar.map(s=>({p,s}))).find(x=>x.s.id===el.dataset.s);ROUTE.mode="all";ROUTE.tile=x?key(w,x.p,x.s):null;UI.form=null;render();break;}
     case "done":completeStep(el.dataset.k,"tamam");break;
     case "bulkopen":bulkModal();break;
+    case "bsil":belgeKaldir(el.dataset.wid,el.dataset.b);break;
     case "wsort":{const k=el.dataset.s,o=UI.wsort||{k:"ad",d:1};UI.wsort={k,d:o.k===k?-o.d:1};render();break;}
     case "wsfclear":UI.wsf={};render();break;
     case "qfclear":UI.qf={st:"",ad:"",late:false};render();break;
@@ -225,6 +226,7 @@ document.addEventListener("click",e=>{
   }
 });
 document.addEventListener("change",e=>{if(e.target.matches("[data-restore]"))readFile(e.target);
+  if(e.target.matches("[data-upload]"))belgeYukle(e.target);
   if(e.target.dataset.qf){const f=e.target.dataset.qf;UI.qf=UI.qf||{};UI.qf[f]=f==="late"?e.target.checked:e.target.value;ROUTE.sel=null;render();}
   if(e.target.dataset.wsf){UI.wsf=UI.wsf||{};UI.wsf[e.target.dataset.wsf]=e.target.value;render();}});
 document.addEventListener("input",e=>{

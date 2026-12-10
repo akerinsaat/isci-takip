@@ -18,5 +18,5 @@ def svg(n):
 L={co:{'yatay':svg(f'{co}-yatay-renkli'),'isaret':svg(f'{co}-isaret-renkli'),'baski':svg(f'{co}-yatay-siyah')} for co in ('aker','akeroglu','akagac')}
 out=r('shell.html').replace('/*FONTS*/','\n'.join(css)).replace('/*STYLE*/',r('style.css')) \
   .replace('/*LOGOS*/','const LOGOS='+json.dumps(L,ensure_ascii=False)+';').replace('/*ICONS*/',r('icons.js')) \
-  .replace('/*CORE*/',r('core.js')+'\n'+r('sync.js')+'\n'+r('demo.js')).replace('/*VIEWS*/',r('views.js')+'\n'+r('export.js')).replace('/*EVENTS*/',r('events.js'))
+  .replace('/*CORE*/',r('core.js')+'\n'+r('sync.js')+'\n'+r('demo.js')).replace('/*VIEWS*/',r('views.js')+'\n'+r('export.js')+'\n'+r('belge.js')).replace('/*EVENTS*/',r('events.js'))
 open(sys.argv[1],'w',encoding='utf-8').write(out); print(len(out))

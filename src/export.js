@@ -139,7 +139,7 @@ function pdfEvrakWorker(w){
 }
 function dlMenu(id,items,sm){
   const open=UI.menu===id;
-  return `<span class="dlw${sm?" sm":""}"><button class="btn${sm?" sq":""}" data-act="menu" data-m="${id}" title="Excel veya PDF olarak indir">${ic("down",16)}${sm?"":" İndir"}</button>${open?`<div class="menu dlm">${items.map(([a,t,k])=>`<button data-act="dl" data-x="${a}"><span class="ft ${k}">${k==="x"?"XLSX":"PDF"}</span>${t}</button>`).join("")}</div>`:""}</span>`;
+  return `<span class="dlw${sm?" sm":""}"><button class="btn${sm?" sq":""}" data-act="menu" data-m="${id}" title="Excel veya PDF olarak indir">${ic("down",16)}${sm?"":" İndir"}</button>${open?`<div class="menu dlm">${items.map(([a,t,k])=>`<button data-act="dl" data-x="${a}"><span class="ft ${k}">${k==="x"?"XLSX":k==="z"?"ZIP":"PDF"}</span>${t}</button>`).join("")}</div>`:""}</span>`;
 }
 function runExport(x){
   UI.menu=null;render();
@@ -156,6 +156,7 @@ function runExport(x){
     kp:()=>printWorker(),
     sx:()=>downloadXlsx(tblSteps(w),`İşlem Kaydı - ${fullName(w)}`),
     sp:()=>pdfTable(tblSteps(w),`İşlem Kaydı - ${fullName(w)}`,true),
-    vp:()=>pdfEvrakWorker(w)};
+    vp:()=>pdfEvrakWorker(w),
+    az:()=>arsivIndir(w)};
   setTimeout(()=>T[x]&&T[x](),30);
 }

@@ -21,9 +21,10 @@ function entities(d){
   out.push(["ayar",d.ayar,strip(d.ayar,[])]);
   (d.kullanicilar||[]).forEach(u=>out.push(["u:"+u.id,u,strip(u,[])]));
   Object.entries(d.santiyeler||{}).forEach(([co,a])=>(a||[]).forEach(s=>out.push(["s:"+s.id,s,strip(s,[])])));
-  (d.isciler||[]).forEach(w=>{out.push(["w:"+w.id,w,strip(w,["surecler","kimlik","is","kararlar","evrak"])]);
+  (d.isciler||[]).forEach(w=>{out.push(["w:"+w.id,w,strip(w,["surecler","kimlik","is","kararlar","evrak","belgeler"])]);
     /* kimlik, iş ve sözleşme bilgileri ayrı ayrı izlenir: biri telefonu düzeltirken öbürünün işaretlediği evrak kaybolmaz */
     ["kimlik","is","kararlar"].forEach(f=>{if(w[f]&&typeof w[f]==="object")out.push(["w"+f+":"+w.id,w[f],strip(w[f],[])]);});
+    (w.belgeler||[]).forEach(b=>out.push(["b:"+b.id,b,strip(b,[])]));
     (w.surecler||[]).forEach(p=>{out.push(["p:"+p.id,p,strip(p,["adimlar"])]);(p.adimlar||[]).forEach(s=>out.push(["a:"+s.id,s,strip(s,[])]));});});
   return out;
 }
@@ -58,6 +59,7 @@ function mergeDB(remote,local){
   r.isciler=mergeList(remote.isciler,local.isciler,dead,(win,lose)=>Object.assign({},win,{
     kimlik:part(win,lose,"kimlik"),is:part(win,lose,"is"),kararlar:part(win,lose,"kararlar"),
     evrak:mergeEvrak(win.evrak,lose.evrak),
+    belgeler:mergeList(win.belgeler,lose.belgeler,dead),
     surecler:mergeList(win.surecler,lose.surecler,dead,(pw,pl)=>Object.assign({},pw,{adimlar:mergeList(pw.adimlar,pl.adimlar,dead)}))
   }));
   r.aktif=local.aktif;
