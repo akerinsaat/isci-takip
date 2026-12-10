@@ -173,6 +173,11 @@ document.addEventListener("click",e=>{
       ask("Kaydı sil",`${fullName(w)} kaydı ve bütün adımları silinir. Onaylamak için ${code==="SİL"?"kutuya SİL yazın":"T.C. kimlik numarasının son dört hanesini yazın"}.`,"Sil",v=>{
         if((v||"").toLocaleUpperCase("tr")!==code){toast("Onay eşleşmedi; kayıt silinmedi.");return;}
         bury(w.id);DB.isciler=DB.isciler.filter(x=>x.id!==w.id);save();go({v:"workers"});toast("Kayıt silindi.");},{input:true,danger:true,wide:code==="SİL"});break;}
+    case "wzsite":modal("Yeni şantiye",`<div class="grid2"><label class="fld full"><span>Şantiyenin adı</span><input class="inp" id="wsAd"></label><label class="fld"><span>Kısa kod <em>(isteğe bağlı)</em></span><input class="inp" id="wsKod"></label><label class="fld"><span>SGK işyeri sicil no <em>(sonra da girilebilir)</em></span><input class="inp mono" id="wsSgk"></label></div>`,`<button class="btn" data-act="closemodal">Vazgeç</button><button class="btn p" data-act="wzsiteok">Ekle ve seç</button>`);break;
+    case "wzsiteok":{const co=WZ.co,ad=$("#wsAd").value.trim();if(!ad){$("#wsAd").focus();break;}
+      const L=(DB.santiyeler[co]=DB.santiyeler[co]||[]);let st=L.find(s=>s.ad.toLocaleLowerCase("tr")===ad.toLocaleLowerCase("tr"));
+      if(!st){st={id:uid(),ad,kod:$("#wsKod").value.trim(),sgk:$("#wsSgk").value.trim()};L.push(st);save();}
+      WZ.i.santiye=st.id;closeModal();render();toast(`${st.ad} eklendi ve seçildi.`);break;}
     case "addsite":{const co=curCo(),ad=$("#nAd").value.trim();if(!ad){$("#nAd").focus();break;}
       if((DB.santiyeler[co]||[]).some(s=>s.ad.toLocaleLowerCase("tr")===ad.toLocaleLowerCase("tr"))){toast("Bu adla bir şantiye zaten var.");break;}
       (DB.santiyeler[co]=DB.santiyeler[co]||[]).push({id:uid(),ad,kod:$("#nKod").value.trim(),sgk:$("#nSgk").value.trim()});save();render();toast("Şantiye eklendi.");break;}

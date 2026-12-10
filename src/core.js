@@ -46,14 +46,14 @@ const EVRAK = [
   {k:"adli",ad:"Adli sicil belgesi",ops:true,not:"İsteğe bağlı. Alınırsa özlük dosyasında kapalı tutulsun."},
   {k:"foto",ad:"Vesikalık fotoğraf (2 adet)"},
   {k:"kan",ad:"Kan grubu belgesi",not:"Ehliyette yazıyorsa ayrıca gerekmez; o zaman “gerekmiyor” işaretleyin."},
-  {k:"askerlik",ad:"Askerlik durum belgesi",not:"Erkek işçiler için; kadın işçide “gerekmiyor” işaretleyin."},
+  {k:"askerlik",ad:"Askerlik durum belgesi",not:"Erkek işçiler için."},
   {k:"iban",ad:"Banka IBAN bilgisi"},
   {k:"ehliyet",ad:"Ehliyet fotokopisi",not:"Araç ve iş makinesi kullananlar için zorunlu."}
 ];
 function evrakList(w){
   const g=GOREVLER.find(x=>x.ad===(w.is||{}).gorev)||{};
   const arac=!!g.operator||/şoför|sürücü/i.test((w.is||{}).gorev||"");
-  return EVRAK.map(e=>e.k==="ehliyet"?Object.assign({},e,{ops:!arac}):e);
+  return EVRAK.map(e=>e.k==="ehliyet"?Object.assign({},e,{ops:!arac}):e.k==="askerlik"&&(w.kimlik||{}).cinsiyet==="k"?Object.assign({},e,{ops:true}):e);
 }
 function evrakDurum(w){
   const L=evrakList(w), E=w.evrak||{};
@@ -217,6 +217,10 @@ function iseGirisSureci(w){
     ne:`İşçi işe başlarken <b>${yas} yaşında</b>. On beş yaşını doldurmamış çocuk çalıştırılamaz (İşK m.71); on sekiz yaşından küçükler için yasak işler yönetmelikle belirlenir ve inşaat işlerinin çoğu bu kapsamdadır. İşe alınmadan önce avukat görüşü alınır; gece çalıştırılmaz.`,imza:"",son:bas,sonNot:"işe başlamadan önce"}));
   if(w.kimlik.uyruk==="yabanci")st.push(S({g:1,stage:1,kod:"",baslik:"Çalışma izni veya muafiyet belgesi",kim:"ozluk",
     ne:"Yabancı uyruklu işçi, çalışma izni ya da çalışma izni muafiyeti olmadan çalıştırılamaz (Uluslararası İşgücü Kanunu). İznin numarası ve bitiş tarihi not olarak yazılır; bitişten önce yenileme takip edilir.",imza:"",son:bas,sonNot:"işe başlamadan önce"}));
+  if(w.is.gece==="evet")st.push(S({g:1,stage:1,kod:"",baslik:"Gece çalışması sağlık raporu",kim:"isg",
+    ne:"Gece postasında çalışacak işçi için işe başlamadan önce işyeri hekiminden gece çalışmasında sakınca olmadığına dair rapor alınır; işin devamında hekimin belirlediği aralıklarla muayene yapılır (kadın işçide zorunlu: Kadın Çalışanların Gece Postalarında Çalıştırılma Koşulları Hakkında Yönetmelik m.7). Gece çalışması 7,5 saati geçemez; gece ve gündüz postaları nöbetleşe değiştirilir ve posta değişiminde en az 11 saat kesintisiz dinlenme verilir (İşK m.69).",imza:"İşyeri hekimi.",son:bas,sonNot:"işe başlamadan önce"}));
+  if(w.is.engelli==="evet")st.push(S({g:1,stage:1,kod:"",baslik:"Engelli işçi kaydı",kim:"ozluk",
+    ne:"Engellilik oranını gösteren sağlık kurulu raporu dosyaya konur. İşçi meslek, beden ve ruhi durumuna uygun işte çalıştırılır; yer altı ve su altı işlerinde engelli işçi çalıştırılamaz. Elli veya daha fazla işçi çalıştırılan özel sektör işyerlerinde yüzde üç engelli çalıştırma yükümlülüğü vardır; kontenjan aynı il içindeki toplam işçi sayısına göre hesaplanır ve işçiler İŞKUR aracılığıyla sağlanır. Engelli işçi için işveren hissesi teşviki muhasebece değerlendirilir (İşK m.30). Risk değerlendirmesinde İSG birimine bildirilir.",imza:""}));
   st.push(S({g:1,stage:1,kod:"",baslik:"Sözleşme türü kararı",kim:"mudur",
     ...(k.kararYok
       ?{ne:"Sözleşme türü kayıt sırasında kararlaştırılmadı; adımlar geçici olarak A1’e göre kuruldu. Proje sözleşmesi (A2) gerekiyorsa işçinin Bilgiler bölümünden sözleşme türünü değiştirin. Karar verilince bu adımı tamamlayın.",imza:""}
@@ -385,6 +389,21 @@ const PROCS = {
         if(c.ceza==="A6") st.push(S({g:3,stage:1,kod:"",baslik:"Kesintinin bakanlık hesabına yatırılması",kim:"muhasebe",ne:"Ücretten kesilen ceza tutarı, kesildiği tarihten itibaren bir ay içinde Bakanlığın ilgili hesabına yatırılır; dekont dosyaya konur (İşK m. 38).",imza:"",son:addMonths(c.tarih,1),sonNot:"kesintiden itibaren bir ay"}));
       }
       return {ozet:`${c.agir==="agir"?"Ağır":"Hafif"}, ${tr(c.tarih)}${c.ozet?", "+c.ozet:""}`,adimlar:st};
+    }},
+  gebelik:{baslik:"Gebelik ve analık",aciklama:"Gebeliğin bildirilmesinden doğum sonrası dönüşe kadar",
+    sorular:[{id:"tarih",t:"Gebeliğin bildirildiği veya raporla tespit edildiği gün",tip:"date"},{id:"dogum",t:"Tahminî doğum tarihi",tip:"date"},{id:"cogul",t:"Çoğul gebelik mi?",tip:"secim",s:[["hayir","Hayır"],["evet","Evet"]]}],
+    kur(w,c){
+      const st=[], d=c.dogum, once=c.cogul==="evet"?70:56;
+      st.push(S({g:1,stage:1,kod:"",baslik:"Risk değerlendirmesi ve bilgilendirme",kim:"isg",ne:"Gebe çalışanın işindeki kimyasal, fiziksel ve biyolojik etkenler değerlendirilir, gereken önlemler alınır ve sonuçlar çalışana bildirilir (Gebe veya Emziren Kadınların Çalıştırılma Şartlarıyla Emzirme Odaları ve Çocuk Bakım Yurtlarına Dair Yönetmelik m.6). Gebelik süresince periyodik kontroller için ücretli izin verilir (İşK m.74).",imza:"",son:addDays(c.tarih,7),sonNot:"bir hafta içinde (iç kural)"}));
+      st.push(S({g:1,stage:1,kod:"",baslik:"Gece çalışmasından çıkarılması",kim:"sef",opsiyonel:true,ne:"Gebeliği raporla tespit edilen işçi doğuma kadar gece çalışmaya zorlanamaz (aynı Yönetmelik m.8). Gece postasında değilse “gerekmiyor” işaretleyin.",imza:""}));
+      st.push(S({g:1,stage:1,kod:"",baslik:"Daha hafif işe geçiş",kim:"isg",opsiyonel:true,ne:"Hekim raporu gerekli görürse işçi sağlığına uygun daha hafif işte çalıştırılır; ücretinde indirim yapılmaz (İşK m.74).",imza:"İşyeri hekimi."}));
+      if(d){
+        const bas=addDays(d,-once);
+        st.push(S({g:2,stage:2,kod:"",baslik:"Doğum öncesi analık izni",kim:"muhasebe",son:bas,sonNot:`doğumdan ${once/7} hafta önce`,ne:`Doğumdan önce ${once/7} hafta çalıştırılmaz${c.cogul==="evet"?" (çoğul gebelikte 2 hafta eklenir)":""}. Sağlık durumu uygunsa doktor onayıyla işçi isterse doğumdan önceki 2 haftaya kadar çalışabilir; çalıştığı süre doğum sonrasına eklenir (İşK m.74). Bordro ve SGK işlemleri buna göre yapılır.`,imza:""}));
+        const don=addDays(d,112);
+        st.push(S({g:3,stage:3,kod:"",baslik:"Doğum sonrası işe dönüş",kim:"ozluk",enGec:don,ne:`Doğumdan sonra 16 hafta çalıştırılmaz; dönüş en erken ${tr(don)} (gerçek doğum tarihine göre yeniden hesaplayın). İşçi isterse bu süreden sonra 6 aya kadar ücretsiz izin verilir. Çocuk bir yaşına gelene kadar günde 1,5 saat süt izni verilir ve çalışma süresinden sayılır (İşK m.74). Doğumu izleyen bir yıl boyunca gece çalıştırılamaz (Yönetmelik m.8).`,imza:""}));
+      }
+      return {ozet:d?`Tahminî doğum ${tr(d)}`:"Doğum tarihi girilmedi",adimlar:st};
     }},
   ayrilis:{baslik:"Ayrılış",aciklama:"Proje bitimi, istifa, ikale veya fesih",
     sorular:[{id:"tur",t:"Ayrılış yolu",tip:"secim",s:[["proje","Proje veya belirli süre bitti (E4)"],["istifa","İşçi istifa ediyor (E5)"],["ikale","Karşılıklı anlaşma, ikale (E6)"],["gecerli","İşveren bildirimli fesih, İşK 17–19 (E2)"],["hakli","İşveren haklı nedenle fesih, İşK 25/II (E2)"],["iscihakli","İşçi haklı nedenle feshediyor, İşK 24"],["emeklilik","Emeklilik, askerlik veya evlilik"],["olum","İşçinin ölümü"]]},{id:"tarih",t:"Son çalışma günü",tip:"date"}],

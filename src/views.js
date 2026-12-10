@@ -296,7 +296,8 @@ function viewWorkers(){
   list.sort((a,b)=>so.d*String(sk[so.k](a)).localeCompare(String(sk[so.k](b)),"tr")||fullName(a).localeCompare(fullName(b),"tr"));
   const th=(k,t,st="")=>`<th ${st} aria-sort="${so.k===k?(so.d>0?"ascending":"descending"):"none"}"><button class="thb" data-act="wsort" data-s="${k}">${t}${so.k===k?(so.d>0?" ▲":" ▼"):""}</button></th>`;
   const sts=DB.santiyeler[co]||[];
-  return `<div class="pagehead"><div><h1>İşçiler</h1><p>${COMPANIES[co].unvan}</p></div><div class="r">${dlMenu("dl-ws",[["wx","Personel listesi","x"],["wp","Personel listesi","p"],["ex","Eksik evrak listesi","x"],["ep","Eksik evrak listesi","p"]])}<button class="btn p" data-act="new">${ic("plus")} Yeni işçi</button></div></div>
+  const eng=act.filter(w=>w.is.engelli==="evet").length, kont=Math.round(act.length*0.03-1e-9);
+  return `<div class="pagehead"><div><h1>İşçiler</h1><p>${COMPANIES[co].unvan}${act.length>=50?`<br><span class="${eng<kont?"late":""}">Engelli çalıştırma yükümlülüğü: ${act.length} çalışana göre ${kont} kişi, kayıtlı ${eng} kişi. Kontenjan aynı ildeki işyerlerinin toplamına göre hesaplanır (İşK m.30).</span>`:""}</p></div><div class="r">${dlMenu("dl-ws",[["wx","Personel listesi","x"],["wp","Personel listesi","p"],["ex","Eksik evrak listesi","x"],["ep","Eksik evrak listesi","p"]])}<button class="btn p" data-act="new">${ic("plus")} Yeni işçi</button></div></div>
   <div class="box">
     <div class="boxhead"><div class="filters"><button class="${f==="aktif"?"on":""}" data-act="wf" data-f="aktif">Çalışanlar ${act.length}</button><button class="${f==="gone"?"on":""}" data-act="wf" data-f="gone">Ayrılanlar ${gone.length}</button><button class="${f==="all"?"on":""}" data-act="wf" data-f="all">Tümü</button></div>
       <div class="r wsfil"><input class="inp" data-input="wlfilter" placeholder="Ada göre süz" aria-label="Ada göre süz">
@@ -564,8 +565,8 @@ function viewSettings(){
 /* ---------------- Sihirbaz ---------------- */
 let WZ=null;
 function newWizard(){
-  WZ={adim:0,co:curCo(),k:{ad:"",soyad:"",tc:"",dogumYeri:"",dogumTarihi:"",uyruk:"tc",adres:"",tebligat:"",telefon:"",acil:"",iban:""},
-      i:{gorev:"",gorevDiger:"",santiye:"",baslama:today(),ucretTuru:"aylik",ucret:""},
+  WZ={adim:0,co:curCo(),k:{ad:"",soyad:"",tc:"",dogumYeri:"",dogumTarihi:"",uyruk:"tc",cinsiyet:"",adres:"",tebligat:"",telefon:"",acil:"",iban:""},
+      i:{gorev:"",gorevDiger:"",santiye:"",baslama:today(),ucretTuru:"aylik",ucret:"",gece:"hayir",engelli:"hayir"},
       c:{cekirdek:"",projeSirasi:"",yaziliBugun:"evet",goruntu:"hayir"},err:{}};
 }
 function karar(){
@@ -589,7 +590,7 @@ function viewWizard(){
       ${f("k","ad","Adı")}${f("k","soyad","Soyadı")}
       ${f("k","tc","T.C. kimlik numarası",'inputmode="numeric" maxlength="11"',"text","","mono")}${f("k","telefon","Telefon",'inputmode="tel"',"text","","mono")}
       ${f("k","dogumYeri","Doğum yeri")}${f("k","dogumTarihi","Doğum tarihi","","date")}
-      <label class="fld"><span>Uyruğu <em>(yabancı uyruklu işçide çalışma izni adımı eklenir)</em></span><select class="inp" data-w="k.uyruk"><option value="tc" ${K.uyruk!=="yabanci"?"selected":""}>T.C. vatandaşı</option><option value="yabanci" ${K.uyruk==="yabanci"?"selected":""}>Yabancı uyruklu</option></select></label><div></div>
+      <label class="fld"><span>Uyruğu <em>(yabancı uyruklu işçide çalışma izni adımı eklenir)</em></span><select class="inp" data-w="k.uyruk"><option value="tc" ${K.uyruk!=="yabanci"?"selected":""}>T.C. vatandaşı</option><option value="yabanci" ${K.uyruk==="yabanci"?"selected":""}>Yabancı uyruklu</option></select></label><label class="fld"><span>Cinsiyeti</span><select class="inp" data-w="k.cinsiyet"><option value="" ${K.cinsiyet===""?"selected":""}>Seçiniz</option><option value="e" ${K.cinsiyet==="e"?"selected":""}>Erkek</option><option value="k" ${K.cinsiyet==="k"?"selected":""}>Kadın</option></select></label>
       ${f("k","adres","Yerleşim yeri adresi <em>(uzak şantiye mesafesi bu adrese göre hesaplanır)</em>","","text","full")}
       ${f("k","tebligat","Tebligat adresi <em>(farklıysa)</em>","","text","full")}
       ${f("k","acil","Acil durumda aranacak kişi <em>(adı, yakınlığı, telefonu)</em>","","text","full")}
@@ -601,11 +602,12 @@ function viewWizard(){
     <div class="grid2">
       <label class="fld"><span>Görevi</span><select class="inp ${E.gorev?"warn":""}" data-w="i.gorev"><option value="">Seçiniz</option>${GOREVLER.map(g=>`<option ${I.gorev===g.ad?"selected":""}>${g.ad}</option>`).join("")}</select><div class="hintw">${E.gorev||""}</div></label>
       ${I.gorev==="Diğer"?f("i","gorevDiger","Görevin adı"):"<div></div>"}
-      <label class="fld"><span>İşe başladığı şantiye ${sts.length?"":"<em>(önce Şantiyeler bölümünden ekleyin)</em>"}</span>
+      <label class="fld"><span>İşe başladığı şantiye <button type="button" class="lnk" style="margin-left:8px;font-size:12.5px" data-act="wzsite">${ic("plus",13)} Yeni şantiye</button></span>
         <select class="inp ${E.santiye?"warn":""}" data-w="i.santiye"><option value="">Seçiniz</option>${sts.map(s=>`<option value="${s.id}" ${I.santiye===s.id?"selected":""}>${esc(s.ad)}${s.kod?", "+esc(s.kod):""}</option>`).join("")}</select><div class="hintw">${E.santiye||""}</div></label>
       ${f("i","baslama","İlk çalışma günü","","date")}
       <label class="fld"><span>Ücret türü</span><select class="inp" data-w="i.ucretTuru"><option value="aylik" ${I.ucretTuru==="aylik"?"selected":""}>Aylık brüt</option><option value="gunluk" ${I.ucretTuru==="gunluk"?"selected":""}>Günlük brüt</option></select></label>
       ${f("i","ucret","Brüt ücret (TL)",'inputmode="decimal"',"text","","mono")}
+      <label class="fld"><span>Gece çalışması <em>(İşK m.69)</em></span><select class="inp" data-w="i.gece"><option value="hayir" ${I.gece==="hayir"?"selected":""}>Hayır</option><option value="evet" ${I.gece==="evet"?"selected":""}>Evet, gece postasında çalışacak</option></select></label><label class="fld"><span>Engellilik <em>(İşK m.30)</em></span><select class="inp" data-w="i.engelli"><option value="hayir" ${I.engelli==="hayir"?"selected":""}>Hayır</option><option value="evet" ${I.engelli==="evet"?"selected":""}>Evet, engelli işçi</option></select></label>
     </div>
     <div id="fsNote">${fsNoteHtml()}</div>`;
   } else if(A===2){
@@ -705,12 +707,12 @@ function bindWizard(){
 /* ---------------- Süreç başlatma ---------------- */
 let PM=null;
 function openProcMenu(){
-  modal("Yeni işlem başlat",`<p style="margin:0 0 10px;color:var(--mute)">${esc(fullName(curWorker()))} için hangi işlem başlasın?</p><div class="procs box">${Object.entries(PROCS).map(([k,p])=>`<button data-act="newproc" data-k="${k}"><div>${p.baslik}<span>${p.aciklama}</span></div>${ic("chev")}</button>`).join("")}</div>`,
+  modal("Yeni işlem başlat",`<p style="margin:0 0 10px;color:var(--mute)">${esc(fullName(curWorker()))} için hangi işlem başlasın?</p><div class="procs box">${Object.entries(PROCS).filter(([k])=>!(k==="gebelik"&&curWorker().kimlik.cinsiyet==="e")).map(([k,p])=>`<button data-act="newproc" data-k="${k}"><div>${p.baslik}<span>${p.aciklama}</span></div>${ic("chev")}</button>`).join("")}</div>`,
     `<button class="btn" data-act="closemodal">Vazgeç</button>`);
 }
 function openProcModal(k){
   PM={k,c:{}};
-  PROCS[k].sorular.forEach(q=>{if(q.tip==="date")PM.c[q.id]=today();});
+  PROCS[k].sorular.forEach(q=>{if(q.tip==="date")PM.c[q.id]=q.id==="dogum"?addMonths(today(),6):today();});
   drawProcModal();
 }
 function drawProcModal(){
@@ -762,7 +764,7 @@ function openEdit(){
   const sts=DB.santiyeler[w.sirket]||[], sozDone=((w.surecler||[]).find(p=>p.tur==="giris")||{adimlar:[]}).adimlar.some(s=>(s.kod==="A1"||s.kod==="A2")&&s.durum==="tamam");
   modal("İşçi bilgilerini düzelt veya tamamla",`
     <p style="margin:0 0 10px;font-weight:600">Kimlik ve iletişim</p>
-    <div class="grid2">${f("ad","Adı")}${f("soyad","Soyadı")}${f("tc","T.C. kimlik no","text","mono")}${f("telefon","Telefon","text","mono")}${f("dogumTarihi","Doğum tarihi","date")}${f("dogumYeri","Doğum yeri")}<label class="fld"><span>Uyruğu</span><select class="inp" data-ed="uyruk"><option value="tc" ${K.uyruk!=="yabanci"?"selected":""}>T.C. vatandaşı</option><option value="yabanci" ${K.uyruk==="yabanci"?"selected":""}>Yabancı uyruklu</option></select></label><div></div>
+    <div class="grid2">${f("ad","Adı")}${f("soyad","Soyadı")}${f("tc","T.C. kimlik no","text","mono")}${f("telefon","Telefon","text","mono")}${f("dogumTarihi","Doğum tarihi","date")}${f("dogumYeri","Doğum yeri")}<label class="fld"><span>Uyruğu</span><select class="inp" data-ed="uyruk"><option value="tc" ${K.uyruk!=="yabanci"?"selected":""}>T.C. vatandaşı</option><option value="yabanci" ${K.uyruk==="yabanci"?"selected":""}>Yabancı uyruklu</option></select></label><label class="fld"><span>Cinsiyeti</span><select class="inp" data-ed="cinsiyet"><option value="" ${K.cinsiyet===""?"selected":""}>Seçiniz</option><option value="e" ${K.cinsiyet==="e"?"selected":""}>Erkek</option><option value="k" ${K.cinsiyet==="k"?"selected":""}>Kadın</option></select></label>
     <div class="full">${f("iban","IBAN","text","mono")}</div><div class="full">${f("adres","Yerleşim yeri adresi")}</div>${f("tebligat","Tebligat adresi")}${f("acil","Acil durumda aranacak kişi")}</div>
     <p style="margin:18px 0 10px;font-weight:600">İş</p>
     <div class="grid2">
@@ -772,6 +774,7 @@ function openEdit(){
       <label class="fld"><span>Sözleşme türü ${sozDone?"<em>(sözleşme imzalandı, değiştirilemez)</em>":""}</span><select class="inp" data-ek="sozlesme" ${sozDone?"disabled":""}><option value="A1" ${C.sozlesme==="A1"?"selected":""}>A1 Belirsiz süreli</option><option value="A2" ${C.sozlesme==="A2"?"selected":""}>A2 Proje iş sözleşmesi</option></select></label>
       <label class="fld"><span>Ücret türü</span><select class="inp" data-ei="ucretTuru"><option value="aylik" ${I.ucretTuru==="aylik"?"selected":""}>Aylık brüt</option><option value="gunluk" ${I.ucretTuru==="gunluk"?"selected":""}>Günlük brüt</option></select></label>
       ${g("ucret","Brüt ücret (TL)","text","mono")}
+      <label class="fld"><span>Gece çalışması</span><select class="inp" data-ei="gece"><option value="hayir" ${I.gece==="hayir"?"selected":""}>Hayır</option><option value="evet" ${I.gece==="evet"?"selected":""}>Evet, gece postasında çalışacak</option></select></label><label class="fld"><span>Engellilik</span><select class="inp" data-ei="engelli"><option value="hayir" ${I.engelli==="hayir"?"selected":""}>Hayır</option><option value="evet" ${I.engelli==="evet"?"selected":""}>Evet, engelli işçi</option></select></label>
     </div>
     <p class="note">Değişiklikten sonra henüz yapılmamış adımların açıklamaları ve son günleri yeni bilgilere göre yenilenir. Tamamlanmış adımlar değişmez.</p>`,
     `<button class="btn" data-act="closemodal">Vazgeç</button><button class="btn p" data-act="saveedit">Kaydet</button>`);
