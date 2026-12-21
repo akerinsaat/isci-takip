@@ -18,6 +18,7 @@ function completeStep(k,durum,tarih,not,gerekce){
   const q=ROUTE.v==="inbox"?myQueue().map(x=>key(x.w,x.p,x.s)):[];
   const idx=q.indexOf(k);
   stamp(s,durum,tarih||today(),gerekce?((not?not+", ":"")+"Eksik adımlarla onaylandı. Gerekçe: "+gerekce):(not||""));
+  saglikEsitle(w,s);
   checkProcClose(w,p);save();UI.form=null;
   if(ROUTE.v==="inbox"){const nq=myQueue().map(x=>key(x.w,x.p,x.s));ROUTE.sel=nq[Math.min(idx,nq.length-1)]||null;}
   else ROUTE.sel=null;
@@ -33,8 +34,8 @@ function evrakSet(k,e,val){
   if(val===null||(cur&&cur.d===val))w.evrak[e]={d:null,kayit:new Date(nowMs()).toISOString(),kisi:u?u.ad:""};
   else w.evrak[e]={d:val,tarih:today(),kisi:u?u.ad:"",kisiId:u?u.id:"",kayit:new Date(nowMs()).toISOString()};
   const D=evrakDurum(w);
-  if(!D.eksik.length&&!closedStatus(s)){stamp(s,"tamam");s.oto=true;checkProcClose(w,p);toast("Zorunlu evrakların hepsi tamam; adım tamamlandı.");}
-  else if(D.eksik.length&&s.oto&&closedStatus(s)){s.durum="bekliyor";s.tarih="";s.kisi="";s.kisiId="";s.kisiRol="";s.saat="";s.kayit="";s.oto=false;p.kapandi=null;}
+  if(!D.bekleten.length&&!closedStatus(s)){stamp(s,"tamam");s.oto=true;checkProcClose(w,p);toast(D.eksik.length?"Evrak adımı tamamlandı. Sağlık raporu işe giriş muayenesiyle tamamlanacak.":"Zorunlu evrakların hepsi tamam; adım tamamlandı.");}
+  else if(D.bekleten.length&&s.oto&&closedStatus(s)){s.durum="bekliyor";s.tarih="";s.kisi="";s.kisiId="";s.kisiRol="";s.saat="";s.kayit="";s.oto=false;p.kapandi=null;}
   save();render();
 }
 function undoStep(k){
@@ -51,6 +52,7 @@ function undoStep(k){
   const u=me();
   (s.gecmis=s.gecmis||[]).push({islem:"geri alındı",kisi:u?u.ad:"",zaman:new Date(nowMs()).toISOString(),onceki:{durum:s.durum,kisi:s.kisi,tarih:s.tarih,saat:s.saat,not:s.not||""}});
   s.durum="bekliyor";s.tarih="";s.kisi="";s.kisiId="";s.kisiRol="";s.saat="";s.kayit="";s.not="";p.kapandi=null;
+  saglikEsitle(w,s);
   save();document.querySelectorAll(".toast").forEach(x=>x.remove());
   if(ROUTE.v==="inbox")ROUTE.sel=k;else if(ROUTE.v==="worker"){ROUTE.sel=s.id;ROUTE.tile=null;}
   render();
@@ -139,7 +141,7 @@ document.addEventListener("click",e=>{
     case "wsfclear":UI.wsf={};render();break;
     case "qfclear":UI.qf={st:"",ad:"",late:false};render();break;
     case "bulkok":{const t=$("#bkDate").value||today(),n=$("#bkNote").value.trim();if(t>today()){toast("İleri tarihli kayıt yapılamaz.");break;}
-      let ok=0,sk=0;document.querySelectorAll("[data-bk]:checked").forEach(cb=>{const {w,p,s}=findByKey(cb.dataset.bk);if(!s||s.eylem||closedStatus(s)||(s.enGec&&t<s.enGec)||(s.kapi&&prevOpen(p,s).length)){sk++;return;}stamp(s,"tamam",t,n);checkProcClose(w,p);ok++;});
+      let ok=0,sk=0;document.querySelectorAll("[data-bk]:checked").forEach(cb=>{const {w,p,s}=findByKey(cb.dataset.bk);if(!s||s.eylem||closedStatus(s)||(s.enGec&&t<s.enGec)||(s.kapi&&prevOpen(p,s).length)){sk++;return;}stamp(s,"tamam",t,n);saglikEsitle(w,s);checkProcClose(w,p);ok++;});
       save();closeModal();ROUTE.sel=null;render();toast(`${ok} işçide kaydedildi.${sk?` ${sk} kayıt atlandı (süresi gelmemiş veya işbaşı onayı).`:""}`);break;}
     case "evrakeksik":{const k=el.dataset.k,{w}=findByKey(k);const D=evrakDurum(w);
       ask("Eksik evrakla kapat",`Şu zorunlu belgeler henüz teslim alınmadı: ${D.eksik.map(e=>e.ad).join(", ")}. Adım yine de kapatılsın mı? Eksikler işçinin dosyasında görünmeye devam eder.`,"Kapat",()=>completeStep(k,"tamam",today(),"Eksik evrakla kapatıldı: "+D.eksik.map(e=>e.ad).join(", ")));break;}
@@ -189,6 +191,12 @@ document.addEventListener("click",e=>{
     case "addsite":{const co=curCo(),ad=$("#nAd").value.trim();if(!ad){$("#nAd").focus();break;}
       if((DB.santiyeler[co]||[]).some(s=>s.ad.toLocaleLowerCase("tr")===ad.toLocaleLowerCase("tr"))){toast("Bu adla bir şantiye zaten var.");break;}
       (DB.santiyeler[co]=DB.santiyeler[co]||[]).push({id:uid(),ad,kod:$("#nKod").value.trim(),sgk:$("#nSgk").value.trim()});save();render();toast("Şantiye eklendi.");break;}
+    case "editsite":{const st=(DB.santiyeler[curCo()]||[]).find(s=>s.id===el.dataset.id);if(!st)break;
+      modal("Şantiyeyi düzenle",`<div class="grid2"><label class="fld full"><span>Şantiyenin adı</span><input class="inp" id="esAd" value="${esc(st.ad)}"></label><label class="fld"><span>Kısa kod <em>(isteğe bağlı)</em></span><input class="inp" id="esKod" value="${esc(st.kod||"")}"></label><label class="fld"><span>SGK işyeri sicil no</span><input class="inp mono" id="esSgk" value="${esc(st.sgk||"")}"></label></div><p class="err" id="esErr"></p>`,`<button class="btn" data-act="closemodal">Vazgeç</button><button class="btn p" data-act="editsiteok" data-id="${st.id}">Kaydet</button>`);break;}
+    case "editsiteok":{const L=DB.santiyeler[curCo()]||[],st=L.find(s=>s.id===el.dataset.id),ad=$("#esAd").value.trim();if(!st)break;
+      if(!ad){$("#esErr").textContent="Şantiyenin adı yazılmalı.";break;}
+      if(L.some(s=>s!==st&&s.ad.toLocaleLowerCase("tr")===ad.toLocaleLowerCase("tr"))){$("#esErr").textContent="Bu adla başka bir şantiye var.";break;}
+      Object.assign(st,{ad,kod:$("#esKod").value.trim(),sgk:$("#esSgk").value.trim()});save();closeModal();render();toast("Şantiye güncellendi.");break;}
     case "delsite":{const co=curCo(),st=(DB.santiyeler[co]||[]).find(s=>s.id===el.dataset.id);if(!st)break;
       ask("Şantiyeyi kaldır",`${st.ad} şantiye listesinden kaldırılsın mı?`,"Kaldır",()=>{bury(st.id);DB.santiyeler[co]=DB.santiyeler[co].filter(s=>s.id!==st.id);save();render();toast("Şantiye kaldırıldı.");},{danger:true});break;}
     case "gateok":{const why=($("#gateWhy").value||"").trim();if(why.length<5){$("#gateErr").textContent="Gerekçe yazılmalı.";break;}
@@ -206,8 +214,15 @@ document.addEventListener("click",e=>{
     case "userdel":{const x=DB.kullanicilar.find(k=>k.id===el.dataset.id);
       const rest=DB.kullanicilar.filter(k=>k.id!==x.id), orphan=!x.hepsi&&!rest.some(k=>k.rol===x.rol||k.hepsi);
       ask("Kullanıcıyı kaldır",`${x.ad} kullanıcılardan kaldırılsın mı? Yaptığı işlemlerin kaydı silinmez.${orphan?` Dikkat: ${ROLES[x.rol]} görevinde başka kimse yok; bu göreve düşen adımlar kimsenin listesine gelmez. Önce yerine birini ekleyin.`:""}`,"Kaldır",()=>{bury(x.id);DB.kullanicilar=DB.kullanicilar.filter(k=>k.id!==x.id);save();render();},{danger:true});break;}
+    case "tutekle":{if(!isAdmin())break;const k=$("#tT").value,b=$("#tB").value,m=parseTL($("#tM").value);
+      if(!b||!m){$("#tE").textContent=!b?"Geçerlilik başlangıcını seçin.":"Tutarı yazın; örnek: 33.030,00";break;}
+      const ekle=()=>{DB.ayar.tutarlar={asgari:tutarlar("asgari"),kidem:tutarlar("kidem")};
+        DB.ayar.tutarlar[k]=[...DB.ayar.tutarlar[k].filter(x=>x.bas!==b),{bas:b,tutar:m}].sort((x,y)=>x.bas.localeCompare(y.bas));save();render();toast(TUTAR[k].ad+" kaydedildi.");};
+      if(tutarlar(k).some(x=>x.bas===b))ask("Tutarı değiştir",`${tr(b)} tarihinden geçerli bir tutar zaten var. Yeni tutar onun yerine geçsin mi?`,"Değiştir",ekle);else ekle();break;}
+    case "tutsil":{if(!isAdmin())break;const k=el.dataset.t,b=el.dataset.b;
+      ask("Tutarı kaldır",`${TUTAR[k].ad}, ${tr(b)} dönemi kaldırılsın mı? Bu dönemin hesapları tutarsız kalır.`,"Kaldır",()=>{DB.ayar.tutarlar={asgari:tutarlar("asgari"),kidem:tutarlar("kidem")};DB.ayar.tutarlar[k]=DB.ayar.tutarlar[k].filter(x=>x.bas!==b);save();render();},{danger:true});break;}
     case "savesettings":
-      DB.ayar.asgari=parseTL($("#sAsg").value);DB.ayar.kidemTavan=$("#sTav")?parseTL($("#sTav").value):(DB.ayar.kidemTavan||"");DB.ayar.klasor=$("#sKls").value.trim()||"İşçi Belge Seti";
+      DB.ayar.klasor=$("#sKls").value.trim()||"İşçi Belge Seti";
       save();render();toast("Ayarlar kaydedildi.");break;
     case "backup":{
       const b=new Blob([JSON.stringify(DB,null,1)],{type:"application/json"});

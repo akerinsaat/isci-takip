@@ -42,7 +42,7 @@ const EVRAK = [
   {k:"vukuat",ad:"Vukuatlı nüfus kayıt örneği",not:"Aile bilgisi içerir; özlük dosyasında kalsın, başka birimlerle paylaşılmasın."},
   {k:"diploma",ad:"Diploma"},
   {k:"ikamet",ad:"İkametgâh belgesi"},
-  {k:"saglik",ad:"Sağlık raporu",not:"Sağlık verisidir; özlük dosyasında kapalı tutulsun."},
+  {k:"saglik",ad:"Sağlık raporu",sonra:true,not:"İşe giriş muayenesi adımı tamamlanınca kendiliğinden işaretlenir. Özlük dosyasında kapalı tutulsun."},
   {k:"adli",ad:"Adli sicil belgesi",ops:true,not:"İsteğe bağlı. Alınırsa özlük dosyasında kapalı tutulsun."},
   {k:"foto",ad:"Vesikalık fotoğraf (2 adet)"},
   {k:"kan",ad:"Kan grubu belgesi",not:"Ehliyette yazıyorsa ayrıca gerekmez; o zaman “gerekmiyor” işaretleyin."},
@@ -58,10 +58,20 @@ function evrakList(w){
 function evrakDurum(w){
   const L=evrakList(w), E=w.evrak||{};
   const req=L.filter(e=>!e.ops), done=req.filter(e=>E[e.k]&&E[e.k].d);
-  return {req:req.length,done:done.length,eksik:req.filter(e=>!(E[e.k]&&E[e.k].d))};
+  const eksik=req.filter(e=>!(E[e.k]&&E[e.k].d));
+  /* sonra: muayene gibi ileriki bir adımda gelen belge; eksik sayılır ama evrak adımını bekletmez */
+  return {req:req.length,done:done.length,eksik,bekleten:eksik.filter(e=>!e.sonra)};
+}
+/* İşe giriş muayenesi tamamlanınca evrak listesindeki sağlık raporu da işaretlenir; muayene geri alınırsa işaret kalkar */
+const MUAYENE="İşe giriş sağlık muayenesi";
+function saglikEsitle(w,s){
+  if(s.baslik!==MUAYENE)return;
+  const E=w.evrak=w.evrak||{}, r=E.saglik, z=new Date(nowMs()).toISOString();
+  if(s.durum==="tamam"){if(!(r&&r.d))E.saglik={d:"tamam",tarih:s.tarih,kisi:s.kisi,kisiId:s.kisiId,kayit:z,oto:true};}
+  else if(r&&r.d&&r.oto)E.saglik={d:null,kayit:z,kisi:s.kisi||""};
 }
 function evrakStep(){return S({g:1,stage:1,kod:"",baslik:"İşe başlama evrakları",kim:"ozluk",eylem:"evrak",
-  ne:"Belgeleri almadan önce C1 Aydınlatma Metni verilir (KVKK m.10: aydınlatma veri elde edilirken yapılır). Belgeler teslim alındıkça tek tek işaretlenir; zorunlu belgelerin hepsi gelince adım kendiliğinden tamamlanır.",imza:""});}
+  ne:"Belgeleri almadan önce C1 Aydınlatma Metni verilir (KVKK m.10: aydınlatma veri elde edilirken yapılır). Belgeler teslim alındıkça tek tek işaretlenir; zorunlu belgeler gelince adım kendiliğinden tamamlanır. Sağlık raporu bu adımı bekletmez, işe giriş muayenesiyle birlikte tamamlanır.",imza:""});}
 /* eski kayıtlara evrak adımını ekle */
 function ensureEvrak(d){(d.isciler||[]).forEach(w=>{const p=(w.surecler||[]).find(x=>x.tur==="giris");
   if(p&&!p.kapandi&&!p.adimlar.some(s=>s.eylem==="evrak")){p.adimlar.unshift(evrakStep());}});}
@@ -94,8 +104,8 @@ function migrate(d){
   /* zorunlu evrak listesi daralınca eksiği kalmayan evrak adımı kapanır; damga son teslim alan kişinindir */
   (d.isciler||[]).forEach(w=>(w.surecler||[]).forEach(p=>(p.adimlar||[]).forEach(s=>{
     if(s.eylem!=="evrak"||s.durum==="tamam"||s.durum==="na"||!w.is)return;
-    const E=w.evrak||{};if(evrakDurum(w).eksik.length)return;
-    const son=evrakList(w).filter(e=>!e.ops).map(e=>E[e.k]).sort((a,b)=>(b.kayit||"").localeCompare(a.kayit||""))[0];
+    const E=w.evrak||{};if(evrakDurum(w).bekleten.length)return;
+    const son=evrakList(w).filter(e=>!e.ops&&E[e.k]).map(e=>E[e.k]).sort((a,b)=>(b.kayit||"").localeCompare(a.kayit||""))[0];
     if(!son||!son.kisi)return;
     Object.assign(s,{durum:"tamam",tarih:son.tarih||"",kisi:son.kisi,kisiId:son.kisiId||"",kisiRol:"",saat:"",kayit:son.kayit||"",oto:true});
   })));
@@ -193,8 +203,32 @@ function docHref(company,code){
   return encodeURI(p).replace(/#/g,"%23");
 }
 function toast(m){const t=document.createElement("div");t.className="toast";t.textContent=m;document.body.appendChild(t);setTimeout(()=>t.remove(),2400);}
-function fazlaSaat(ucret){
-  const W=Number(ucret), M=Number(DB.ayar.asgari);
+/* ======================================================================
+   DÖNEMLİ TUTARLAR
+   Asgari ücret yıllık, kıdem tavanı altı aylık dönemler hâlinde tutulur;
+   hesap, işlemin tarihindeki dönemin tutarıyla yapılır.
+   ====================================================================== */
+const TUTAR={asgari:{ad:"Brüt asgari ücret",ay:12},kidem:{ad:"Kıdem tazminatı tavanı",ay:6}};
+const TUTAR_HAZIR={asgari:[{bas:"2026-01-01",tutar:"33030"}],kidem:[{bas:"2026-07-01",tutar:"73729.87"}]};
+function tutarlar(tur){
+  const t=DB.ayar.tutarlar&&DB.ayar.tutarlar[tur];
+  if(Array.isArray(t))return [...t].sort((a,b)=>a.bas.localeCompare(b.bas));
+  /* eski sürümde elle girilmiş tek tutar varsa o dönemin tutarı sayılır */
+  const eski=parseTL(tur==="asgari"?DB.ayar.asgari:DB.ayar.kidemTavan);
+  return TUTAR_HAZIR[tur].map(x=>eski?{bas:x.bas,tutar:eski}:Object.assign({},x));
+}
+function donemSonu(tur,bas){const y=bas.slice(0,4);return tur==="kidem"&&bas.slice(5,7)<"07"?y+"-06-30":y+"-12-31";}
+/* tarihteki tutar; dönemi geçmişse son bilinen tutar guncel:false ile döner */
+function tutarAt(tur,tarih){
+  const t=tarih||today(), x=tutarlar(tur).filter(a=>a.bas<=t).pop();
+  return x?{tutar:Number(x.tutar)||0,bas:x.bas,son:donemSonu(tur,x.bas),guncel:t<=donemSonu(tur,x.bas)}:{tutar:0,bas:"",son:"",guncel:false};
+}
+/* dönemi dolan veya 15 gün içinde dolacak, yenisi girilmemiş tutarlar */
+function tutarUyari(){
+  return Object.keys(TUTAR).map(k=>{const s=tutarAt(k,addDays(today(),15));return s.guncel?null:{k,ad:TUTAR[k].ad,son:s.son,gecti:!tutarAt(k).guncel};}).filter(Boolean);
+}
+function fazlaSaat(ucret,tarih){
+  const W=Number(ucret), M=tutarAt("asgari",tarih).tutar;
   if(!W||!M||W<=M)return null;
   return Math.min(22.5,Math.floor(150*(W-M)/W*10)/10);
 }
@@ -210,7 +244,7 @@ function S(o){return Object.assign({id:uid(),durum:"bekliyor",tarih:"",kisi:"",n
 function iseGirisSureci(w){
   const k=w.kararlar, g=GOREVLER.find(x=>x.ad===w.is.gorev)||GOREVLER[GOREVLER.length-1];
   const sz=k.sozlesme, bas=w.is.baslama;
-  const fs=fazlaSaat(w.is.ucretTuru==="aylik"?w.is.ucret:0);
+  const fs=fazlaSaat(w.is.ucretTuru==="aylik"?w.is.ucret:0,bas), asg=tutarAt("asgari",bas).tutar;
   const st=[evrakStep()];
   const yas=ageAt(w.kimlik.dogumTarihi,bas);
   if(yas!==null&&yas<18)st.push(S({g:1,stage:1,kod:"",baslik:"Genç işçi değerlendirmesi",kim:"avukat",
@@ -230,7 +264,7 @@ function iseGirisSureci(w){
       ?"Sürekli kadro sözleşmesi. Türkiye içindeki bütün şantiyelere görevlendirme bu sözleşmeyle önceden kabul edilmiş olur; ayrıca onay alınmaz."
       :`Proje iş sözleşmesi. İşin adı ve projenin bitişi açıkça yazılır. Bu işçiyle ${k.projeSirasi}. proje; zincirleme proje sözleşmesi kurulmaz, üçüncü projede A1’e geçilir.`)
       +(w.is.ucretTuru==="aylik"&&fs!==null&&fs>0?` <br>Ücrete dâhil fazla çalışma kutusu “Uygulanır” işaretlenebilir; yazılacak en fazla süre <b>ayda ${String(fs).replace(".",",")} saat</b> (el kitabı bölüm 11).`:"")
-      +(w.is.ucretTuru==="aylik"&&DB.ayar.asgari&&Number(w.is.ucret)<=Number(DB.ayar.asgari)?" <br>Ücret asgari ücreti aşmadığından ücrete dâhil fazla çalışma kaydı kullanılmaz; kutu “Uygulanmaz” işaretlenir.":""),
+      +(w.is.ucretTuru==="aylik"&&asg&&Number(w.is.ucret)<=asg?" <br>Ücret asgari ücreti aşmadığından ücrete dâhil fazla çalışma kaydı kullanılmaz; kutu “Uygulanmaz” işaretlenir.":""),
     imza:"İşçi ve işveren; işçi el yazısıyla “Okudum, anladım, bir nüshasını aldım.” yazar. Bir nüsha işçiye verilir.",
     son:bas,sonNot:"işe başlamadan önce"}));
   if(k.yaziliBugun==="hayir"){
@@ -446,7 +480,7 @@ function hesapHtml(w,p){
   if(!bas||!son)return `<div class="missing">${ic("alert",16)}<div>İlk çalışma günü veya son çalışma günü girilmediği için hesap yapılamıyor.</div></div>`;
   const u=Number(parseTL(w.is.ucret))||0, ay=w.is.ucretTuru==="gunluk"?u*30:u;
   const gun=Math.round((parse(son)-parse(bas))/864e5)+1, yil=gun/365;
-  const tv=Number(parseTL(DB.ayar.kidemTavan))||0, esas=tv&&ay>tv?tv:ay, gunluk=ay/30;
+  const tvD=tutarAt("kidem",son), tv=tvD.guncel?tvD.tutar:0, esas=tv&&ay>tv?tv:ay, gunluk=ay/30;
   const kidemVar=["proje","gecerli","iscihakli","emeklilik","olum","ikale"].includes(tur);
   const kidem=kidemVar&&yil>=1?esas*yil:0, hf=ihbarHafta(gun), ihbar=(tur==="gecerli"||tur==="ikale")?gunluk*hf*7:0;
   const yas=ageAt(w.kimlik.dogumTarihi,son), ih=izinHakki(Math.floor(yil),yas);
@@ -455,7 +489,7 @@ function hesapHtml(w,p){
   return `<div class="hesap"><table class="tbl"><tbody>
     ${R("Hizmet süresi",sure,`${tr(bas)} – ${tr(son)}${bas!==w.is.baslama?", devirden önceki şirket dâhil":""}`)}
     ${R("Aylık brüt ücret",ay?money(ay)+" TL":"<span class='late'>girilmedi</span>",w.is.ucretTuru==="gunluk"?"günlük ücret × 30":"")}
-    ${R("Kıdem tazminatı",kidemVar?(yil>=1?money(kidem)+" TL":"Doğmaz"):"Ödenmez",kidemVar?(yil>=1?`Her tam yıl için 30 günlük ücret, artan süre oranında (1475 s. K. m. 14)${tv&&ay>tv?", tavan uygulandı":""}${!tv?", <span class='late'>Ayarlarda kıdem tavanı girilmemiş, tavan kontrolü yapılmadı</span>":""}${tur==="ikale"?", ikalede anlaşmaya esas tutar":""}`:"Bir yılı doldurmayan işçiye kıdem tazminatı ödenmez (yerleşik uygulama, doğrulanmadı)"):"Bu ayrılış yolunda kıdem tazminatı doğmaz")}
+    ${R("Kıdem tazminatı",kidemVar?(yil>=1?money(kidem)+" TL":"Doğmaz"):"Ödenmez",kidemVar?(yil>=1?`Her tam yıl için 30 günlük ücret, artan süre oranında (1475 s. K. m. 14)${tv&&ay>tv?", tavan uygulandı":""}${!tv?", <span class='late'>Ayarlarda ${tr(son)} tarihini kapsayan kıdem tavanı yok, tavan kontrolü yapılmadı</span>":""}${tur==="ikale"?", ikalede anlaşmaya esas tutar":""}`:"Bir yılı doldurmayan işçiye kıdem tazminatı ödenmez (yerleşik uygulama, doğrulanmadı)"):"Bu ayrılış yolunda kıdem tazminatı doğmaz")}
     ${R("İhbar",ihbar?money(ihbar)+" TL":"Ödenmez",tur==="gecerli"?`${hf} hafta (İşK m. 17). Süre kullandırılırsa ödenmez; peşin ödenirse bu tutar`:tur==="ikale"?`${hf} hafta karşılığı; ikalede anlaşmaya esas tutar`:tur==="istifa"?`İşçi de ${hf} haftalık bildirim süresine uymalıdır (İşK m. 17)`:"Bu ayrılış yolunda işverence ihbar ücreti ödenmez")}
     ${R("Yıllık izin hakkı",ih?ih+" gün / yıl":"Henüz doğmadı",`İşK m. 53${yas!==null&&(yas<=18||yas>=50)?", 18 yaş ve altı veya 50 yaş ve üstü: en az 20 gün":""}. Kullanılmayan her izin günü için ${money(gunluk)} TL brüt ödenir; kullanılan izinler izin kayıtlarından düşülür.`)}
   </tbody></table></div>`;
@@ -483,7 +517,7 @@ function checkWorker(K,I,C,co,selfId){
   else if(I.gorev==="Diğer"&&I.gorevDiger!==undefined&&!(I.gorevDiger||"").trim())E.gorevDiger="Görevin adı yazılmadı.";
   if(!I.santiye)E.santiye="Şantiye seçilmedi.";
   if(!I.baslama)E.baslama="İlk çalışma günü girilmedi; son günler hesaplanamaz.";
-  {const u=Number(parseTL(I.ucret)), M=Number(DB.ayar.asgari)||0;
+  {const u=Number(parseTL(I.ucret)), as=tutarAt("asgari",I.baslama>today()?I.baslama:today()), M=as.tutar;
     if(!(u>0))E.ucret=String(I.ucret||"").trim()?"Ücret okunamadı; örnek: 45.000 veya 45.000,50":"Brüt ücret girilmedi.";
     else if(M&&I.ucretTuru!=="gunluk"&&u<M)E.ucret=`Aylık brüt ücret asgari ücretin (${money(M)} TL) altında; kontrol edin.`;
     else if(M&&I.ucretTuru!=="gunluk"&&u>M*30)E.ucret="Ücret olağandışı yüksek görünüyor; kontrol edin.";}
@@ -493,12 +527,15 @@ function checkWorker(K,I,C,co,selfId){
   return E;
 }
 const FIELD_NAMES={ad:"Adı",soyad:"Soyadı",tc:"T.C. kimlik no",telefon:"Telefon",adres:"Adres",iban:"IBAN",gorev:"Görev",gorevDiger:"Görev adı",santiye:"Şantiye",baslama:"İlk çalışma günü",ucret:"Ücret",cekirdek:"Sözleşme türü",projeSirasi:"Sözleşme türü"};
+const KARAR="Sözleşme türü kararı";
 function missingInfo(w){
   const E=checkWorker(w.kimlik,w.is,w.kararlar,w.sirket,w.id);
   const g=(w.surecler||[]).find(p=>p.tur==="giris");
-  if(E.cekirdek&&g&&g.adimlar[0]&&closedStatus(g.adimlar[0]))delete E.cekirdek;
+  const karar=g&&g.adimlar.find(s=>s.baslik===KARAR);
+  if(E.cekirdek&&karar&&closedStatus(karar))delete E.cekirdek;
   return Object.keys(E).map(k=>({k,ad:FIELD_NAMES[k],m:E[k]})).filter((x,i,a)=>a.findIndex(y=>y.ad===x.ad)===i);
 }
+const KOSULLU=["Gece çalışması sağlık raporu","Engelli işçi kaydı","Genç işçi değerlendirmesi","Çalışma izni veya muafiyet belgesi","A7","A8","B10","C2"];
 /* bilgiler sonradan tamamlanınca açık adımların metni ve son günleri yenilenir */
 function syncGiris(w){
   const p=(w.surecler||[]).find(x=>x.tur==="giris");if(!p)return;
@@ -508,8 +545,14 @@ function syncGiris(w){
     if(closedStatus(s))return;
     const n=t.find(x=>key(x)===key(s)&&x.g===s.g);if(!n)return;
     if(s.eylem==="evrak")return;
-    if(s.g===1){const sz=w.kararlar.sozlesme;s.ne=`Sözleşme türü şu an <b>${sz} ${DOCS[sz]}</b> olarak kayıtlı. Karar doğruysa bu adımı tamamlayın; değilse işçinin bilgilerinden değiştirin.`;return;}
+    if(s.baslik===KARAR){const sz=w.kararlar.sozlesme;s.ne=`Sözleşme türü şu an <b>${sz} ${DOCS[sz]}</b> olarak kayıtlı. Karar doğruysa bu adımı tamamlayın; değilse işçinin bilgilerinden değiştirin.`;return;}
     s.kod=n.kod;s.baslik=n.baslik;s.ne=n.ne;s.son=n.son;s.sonNot=n.sonNot;
+  });
+  /* artık gerekmeyen koşullu adım (gece, engelli, genç işçi, çalışma izni, A7, A8, B10, C2) kalkar; işlem görmüş olan kalır */
+  p.adimlar=p.adimlar.filter(s=>{
+    if(closedStatus(s)||(s.isaret||[]).length||(s.gecmis||[]).length||(w.belgeler||[]).some(b=>b.adim===s.id)||t.some(n=>key(n)===key(s)))return true;
+    if(!KOSULLU.includes(key(s)))return true;
+    bury(s.id);return false;
   });
   /* görev değişince eklenmesi gereken adımlar (ör. operatör yetki belgesi) */
   t.forEach(n=>{if(!p.adimlar.some(s=>key(s)===key(n))){p.adimlar.push(n);}});
@@ -533,6 +576,13 @@ function openSteps(w){
   const out=[];
   (w.surecler||[]).filter(p=>!p.kapandi).forEach(p=>p.adimlar.forEach(s=>{if(stepState(p,s)==="cur")out.push({w,p,s});}));
   return out;
+}
+/* sırası gelmese de son günü üç gün içinde olan veya geçen adım sorumlusunun listesine düşer;
+   işbaşı onayı ise ancak ilk çalışma gününde */
+const YAKIN_GUN=3;
+function yakinSon(p,s){return !p.kapandi&&!closedStatus(s)&&!s.opsiyonel&&!!s.son&&daysLeft(s.son)<=(s.kapi?0:YAKIN_GUN)&&!(s.enGec&&daysLeft(s.enGec)>0);}
+function dueSteps(w){
+  return (w.surecler||[]).filter(p=>!p.kapandi).flatMap(p=>p.adimlar.filter(s=>stepState(p,s)==="cur"||yakinSon(p,s)).map(s=>({w,p,s})));
 }
 function lateSteps(w){
   const out=[];

@@ -725,3 +725,7 @@ table.p td.nw{white-space:nowrap}
 .s4-p .lnk{color:#5c4400;font-weight:400}.s4-p p{flex-basis:100%;margin:6px 0 0;color:#7a5a00}
 .focus.s4 .more{margin-top:14px}
 @media (max-width:700px){.s4-l li{grid-template-columns:22px 1fr}.s4-l .sg{grid-column:2}.s4-w{margin-left:0}.s4-a{flex-wrap:wrap}}
+/* dönemli tutarlar */
+.tuth{font-size:13.5px;font-weight:600;margin:0 0 4px}.tut{margin-bottom:16px}.tut td{padding:8px 0;height:auto}
+.tutf{display:grid;grid-template-columns:1.3fr 1fr 1fr auto;gap:10px;align-items:end}
+@media(max-width:900px){.tutf{grid-template-columns:1fr 1fr}}

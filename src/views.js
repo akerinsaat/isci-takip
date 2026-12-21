@@ -115,7 +115,7 @@ function sideNav(){
     ${b("docs","doc","Formlar","")}
     <div class="h">Yönetim</div>
     ${u.yonetici?b("users","shield","Kullanıcılar",""):""}
-    ${b("settings","gear","Ayarlar","")}
+    ${b("settings","gear","Ayarlar",u.yonetici&&tutarUyari().length||"","late")}
     ${syncFoot()}
   </nav>`;
 }
@@ -136,7 +136,7 @@ function bulkModal(){
 }
 function myQueue(){
   const u=me(), co=curCo();
-  return activeIn(co).flatMap(openSteps).filter(x=>isMine(u,x.s))
+  return activeIn(co).flatMap(dueSteps).filter(x=>isMine(u,x.s))
     .sort((a,b)=>(a.s.son||"9999").localeCompare(b.s.son||"9999")||fullName(a.w).localeCompare(fullName(b.w),"tr")||a.s.g-b.s.g);
 }
 function stepsAhead(w){                         /* sahaya çıkışa kalan zorunlu adım */
@@ -165,7 +165,8 @@ function statusCell(p,s){
   if(st==="done"||st==="na")return doneMark(s);
   if(p.kapandi)return `<span class="st-na">—</span>`;
   if(st==="cur")return s.enGec&&daysLeft(s.enGec)>0?`<span class="st-wait">${shortDate(s.enGec)} tarihinden sonra</span>`:`<span class="st-now">Şimdi</span>`;
-  return `<span class="st-wait">${ic("lock",14)} önceki adımlar bitince</span>`;
+  if(yakinSon(p,s))return `<span class="st-now">Şimdi</span>`;
+  return `<span class="st-wait">sırası gelmedi</span>`;
 }
 function dueCell(s){
   if(!s.son||closedStatus(s))return "";
@@ -197,7 +198,7 @@ function evrakCard(w,p,s){
     <div class="sc-m"><span>${ROLES[stepOwner(s)]}</span><span>${D.done} / ${D.req} zorunlu belge tamam</span>${D.eksik.length?`<span class="soon">${D.eksik.length} belge eksik</span>`:""}${closedStatus(s)?`<span>Tamamlandı</span>`:""}</div>
     <div class="evlist">${rows}</div>
     ${evDosya.length?`<div class="bkutu"><b class="bh">Taranmış evrak</b>${evDosya.map(b=>`<div class="bsat">${ic("doc",15)}<span class="bev">${esc((EVRAK.find(e=>e.k===b.evrak)||{}).ad||"")}</span><a href="${belgeUrl(w,b)}" target="_blank" rel="noopener">${esc(b.ad)}</a><small>${kb(b.boyut)}</small><button class="lnk mute" data-act="bsil" data-wid="${w.id}" data-b="${b.id}">kaldır</button></div>`).join("")}</div>`:""}
-    ${p.kapandi||closedStatus(s)?"":`<div class="more">${D.eksik.length?`<button class="lnk mute" data-act="evrakeksik" data-k="${k}">Eksik evrakla kapat</button>`:`<button class="btn p" data-act="done" data-k="${k}">${ic("check",17)} Zorunlu evrak tamam, adımı kapat</button>`}</div>`}
+    ${p.kapandi||closedStatus(s)?"":`<div class="more">${D.bekleten.length?`<button class="lnk mute" data-act="evrakeksik" data-k="${k}">Eksik evrakla kapat</button>`:`<button class="btn p" data-act="done" data-k="${k}">${ic("check",17)} Zorunlu evrak tamam, adımı kapat</button>`}</div>`}
   </div>`;
 }
 const AYLAR=["Ocak","Şubat","Mart","Nisan","Mayıs","Haziran","Temmuz","Ağustos","Eylül","Ekim","Kasım","Aralık"];
@@ -514,7 +515,7 @@ function viewSites(){
   const co=curCo(), sts=DB.santiyeler[co]||[];
   return `<div class="pagehead"><div><h1>Şantiyeler</h1><p>${COMPANIES[co].ad}, işe giriş ve SGK bildirimleri bu bilgilerle yapılır</p></div></div>
   <div class="box"><table class="t"><thead><tr><th>Şantiye</th><th>Kod</th><th>SGK işyeri sicil no</th><th>Çalışan</th><th></th></tr></thead><tbody>
-  ${sts.map(s=>{const n=activeIn(co).filter(w=>w.is.santiye===s.id).length;return `<tr><td>${esc(s.ad)}</td><td class="code">${esc(s.kod||"")}</td><td class="mono">${esc(s.sgk||"")||'<span class="due late">girilmedi</span>'}</td><td class="num">${n}</td><td style="text-align:right">${n?"":`<button class="lnk mute" data-act="delsite" data-id="${s.id}">Kaldır</button>`}</td></tr>`;}).join("")||`<tr><td colspan="5" class="who">Henüz şantiye yok. İşçi kaydından önce en az bir şantiye ekleyin.</td></tr>`}
+  ${sts.map(s=>{const n=activeIn(co).filter(w=>w.is.santiye===s.id).length;return `<tr><td>${esc(s.ad)}</td><td class="code">${esc(s.kod||"")}</td><td class="mono">${esc(s.sgk||"")||'<span class="due late">girilmedi</span>'}</td><td class="num">${n}</td><td style="text-align:right;white-space:nowrap"><button class="lnk" data-act="editsite" data-id="${s.id}">Düzenle</button>${n?"":` <button class="lnk mute" data-act="delsite" data-id="${s.id}" style="margin-left:12px">Kaldır</button>`}</td></tr>`;}).join("")||`<tr><td colspan="5" class="who">Henüz şantiye yok. İşçi kaydından önce en az bir şantiye ekleyin.</td></tr>`}
   </tbody></table>
   <div style="display:grid;grid-template-columns:2fr 1fr 1.4fr auto;gap:10px;padding:14px 14px;border-top:1px solid var(--line);background:#fafafa">
     <input class="inp" id="nAd" placeholder="Şantiye adı"><input class="inp mono" id="nKod" placeholder="Kod"><input class="inp mono" id="nSgk" placeholder="SGK işyeri sicil no"><button class="btn p" data-act="addsite">${ic("plus")} Ekle</button></div></div>`;
@@ -557,17 +558,20 @@ function openUserEdit(id){
 }
 
 /* ---------------- Ayarlar ---------------- */
+function tutarMetni(x){return `<b>${x.ad}:</b> ${x.son?`girilen son tutarın dönemi ${tr(x.son)} tarihinde ${x.gecti?"doldu":"doluyor"}.`:"tutar girilmemiş."} Yeni dönemin tutarını ekleyin.`;}
 function viewSettings(){
   const a=DB.ayar;
   return `<div class="pagehead"><div><h1>Ayarlar</h1></div></div>
   <div class="info">
-    <div class="box"><div class="boxhead"><h2>Hesap ve belge</h2></div><div style="padding:18px">
+    <div class="box"><div class="boxhead"><h2>Dönemli tutarlar</h2></div><div style="padding:18px">
+      ${tutarUyari().map(x=>`<div class="missing row" style="margin:0 0 14px"><div>${tutarMetni(x)}</div></div>`).join("")}
+      ${Object.keys(TUTAR).map(k=>`<h3 class="tuth">${TUTAR[k].ad}, aylık TL</h3><table class="t tut"><tbody>${tutarlar(k).reverse().map(x=>`<tr><td class="num">${tr(x.bas)} – ${tr(donemSonu(k,x.bas))}</td><td class="num"><b>${money(x.tutar)}</b></td><td style="text-align:right">${isAdmin()?`<button class="lnk mute" data-act="tutsil" data-t="${k}" data-b="${x.bas}">Kaldır</button>`:""}</td></tr>`).join("")||`<tr><td class="who">Tutar girilmemiş</td></tr>`}</tbody></table>`).join("")}
+      ${isAdmin()?`<div class="tutf"><label class="fld"><span>Tutar türü</span><select class="inp" id="tT">${Object.keys(TUTAR).map(k=>`<option value="${k}">${TUTAR[k].ad}</option>`).join("")}</select></label><label class="fld"><span>Geçerlilik başlangıcı</span><input class="inp mono" type="date" id="tB"></label><label class="fld"><span>Tutar, TL</span><input class="inp mono" id="tM" inputmode="decimal"></label><button class="btn p" data-act="tutekle">${ic("plus")} Ekle</button></div><p class="err" id="tE"></p>`:""}
+      <p class="note">Yeni tutar açıklanınca önceden girilebilir; hesaplar işlemin tarihindeki dönemin tutarıyla yapılır.</p></div></div>
+    <div class="box"><div class="boxhead"><h2>Belge klasörü</h2></div><div style="padding:18px">
       <div class="grid2">
-        <label class="fld"><span>Brüt asgari ücret, aylık TL <em>(güncel tutar)</em></span><input class="inp mono" id="sAsg" value="${esc(a.asgari)}" inputmode="decimal"></label>
-        <label class="fld"><span>Kıdem tazminatı tavanı, TL <em>(altı ayda bir güncellenir)</em></span><input class="inp mono" id="sTav" value="${esc(a.kidemTavan||"")}" inputmode="decimal"></label>
         <label class="fld"><span>Belge klasörü <em>(bu dosyaya göre yol)</em></span><input class="inp" id="sKls" value="${esc(a.klasor)}"></label>
       </div>
-      <p class="note">Asgari ücret, sözleşmede ücrete dâhil sayılabilecek fazla çalışma süresini hesaplamakta kullanılır. Her yıl yeni tutar yürürlüğe girince güncelleyin.</p>
       ${isAdmin()?`<div style="margin-top:16px"><button class="btn p" data-act="savesettings">Kaydet</button></div>`:`<p class="note">Bu ayarları yönetici değiştirir.</p>`}</div></div>
     <div class="box" style="grid-column:1/-1"><div class="boxhead"><h2>Kayıtların yeri</h2><div class="r">${SHARED.state==="ok"?"ortak dosya":"bu bilgisayar"}</div></div><div style="padding:18px">
       ${SERVER?`<p style="margin:0">Kayıtlar ofis sunucusunda tutulur. Her işlem sunucuya hemen yazılır; başkalarının değişiklikleri 10 saniyede bir ve pencereye dönüldüğünde gelir. Sunucu her gün kendiliğinden yedek alır. Son eşitleme ${SHARED.last}.</p>`
@@ -679,9 +683,10 @@ function viewWizard(){
   </div>`;
 }
 function fsNoteHtml(){
-  const I=WZ.i;if(!(I.ucretTuru==="aylik"&&I.ucret&&DB.ayar.asgari))return "";
-  const f=fazlaSaat(parseTL(I.ucret));
-  return `<p class="note">${f!==null?`Ücrete dâhil sayılabilecek fazla çalışma: ayda en çok <b>${String(f).replace(".",",")} saat</b>.`:"Ücret asgari ücreti aşmıyor; ücrete dâhil fazla çalışma kaydı kullanılmaz."} Ayarlardaki brüt asgari ücret: ${money(DB.ayar.asgari)} TL.</p>`;
+  const I=WZ.i;if(!(I.ucretTuru==="aylik"&&I.ucret))return "";
+  const as=tutarAt("asgari",I.baslama);if(!as.tutar)return "";
+  const f=fazlaSaat(parseTL(I.ucret),I.baslama);
+  return `<p class="note">${f!==null?`Ücrete dâhil sayılabilecek fazla çalışma: ayda en çok <b>${String(f).replace(".",",")} saat</b>.`:"Ücret asgari ücreti aşmıyor; ücrete dâhil fazla çalışma kaydı kullanılmaz."} Esas alınan brüt asgari ücret: ${money(as.tutar)} TL (${tr(as.bas)} tarihinden itibaren).${as.guncel?"":" <b>İşe başlama tarihindeki dönemin tutarı Ayarlar’a henüz girilmemiş.</b>"}</p>`;
 }
 function validateStep(){
   /* uyarılar yalnız gösterilir; hiçbiri ilerlemeyi engellemez */
