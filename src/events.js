@@ -7,25 +7,20 @@ function completeStep(k,durum,tarih,not,gerekce){
   if(s.kapi&&durum==="tamam"&&gerekce===undefined){
     const open=p.adimlar.filter(o=>o.g<s.g&&!closedStatus(o)&&!o.opsiyonel);
     if(open.length){GATE={k,durum,tarih,not};
-      modal("Eksik adımlarla işbaşı onayı",`<div class="missing" style="margin:0 0 12px">${ic("alert",16)}<div><b>${open.length} adım tamamlanmadı:</b> ${open.map(o=>esc((o.kod?o.kod+" ":"")+o.baslik)).join(", ")}.</div></div>
+      modal("Eksik adımlarla işbaşı onayı",`<div class="missing" style="margin:0 0 12px">${ic("alert",16)}<div><b>${open.length} iş tamamlanmadı:</b> ${open.map(o=>esc(adi(o))).join(", ")}.</div></div>
         <p style="margin:0 0 10px">Sağlık muayenesi, SGK işe giriş bildirgesi ve işe başlama eğitimi tamamlanmadan işçinin çalıştırılması iş kazasında işverenin sorumluluğunu ağırlaştırır. Yine de onay verilecekse gerekçeyi yazın; gerekçe adın ve saatin yanında kayda geçer.</p>
         <label class="fld"><span>Gerekçe</span><textarea class="inp" id="gateWhy" rows="3"></textarea></label><p class="err" id="gateErr"></p>`,
         `<button class="btn" data-act="closemodal">Vazgeç</button><button class="btn warn" data-act="gateok">Gerekçeyle onayla</button>`);return;}
   }
   if(s.enGec&&(tarih||today())<s.enGec){toast("Bu adım "+tr(s.enGec)+" tarihinden önce yapılamaz.");return;}
   if((tarih||today())>today()){toast("İleri tarihli kayıt yapılamaz.");return;}
-  /* sıradaki iş: kuyrukta aynı konumdaki iş */
-  const q=ROUTE.v==="inbox"?myQueue().map(x=>key(x.w,x.p,x.s)):[];
-  const idx=q.indexOf(k);
   stamp(s,durum,tarih||today(),gerekce?((not?not+", ":"")+"Eksik adımlarla onaylandı. Gerekçe: "+gerekce):(not||""));
   saglikEsitle(w,s);
   checkProcClose(w,p);save();UI.form=null;
-  if(ROUTE.v==="inbox"){const nq=myQueue().map(x=>key(x.w,x.p,x.s));ROUTE.sel=nq[Math.min(idx,nq.length-1)]||null;}
-  else ROUTE.sel=null;
-  if(ROUTE.v==="worker")ROUTE.tile=null;
+  ROUTE.tile=null;
   render();
   const miss=p.adimlar.filter(o=>o.g<s.g&&!closedStatus(o)&&!o.opsiyonel).length;
-  toast(miss?`${s.kod?s.kod+", ":""}${s.baslik} kaydedildi. Önceki ${miss} adım hâlâ tamamlanmadı.`:s.kapi?"İşbaşı onaylandı. İşçi çalışmaya başlayabilir.":`${s.kod?s.kod+", ":""}${s.baslik} kaydedildi.`,k);
+  toast(s.kapi&&!miss?"İşbaşı onaylandı. İşçi çalışmaya başlayabilir.":`${adi(s)} kaydedildi.${miss?` Önceki ${miss} iş hâlâ eksik.`:""}`,k);
 }
 let GATE=null;
 function evrakSet(k,e,val){
@@ -54,7 +49,7 @@ function undoStep(k){
   s.durum="bekliyor";s.tarih="";s.kisi="";s.kisiId="";s.kisiRol="";s.saat="";s.kayit="";s.not="";p.kapandi=null;
   saglikEsitle(w,s);
   save();document.querySelectorAll(".toast").forEach(x=>x.remove());
-  if(ROUTE.v==="inbox")ROUTE.sel=k;else if(ROUTE.v==="worker"){ROUTE.sel=s.id;ROUTE.tile=null;}
+  ROUTE.tile=null;
   render();
 }
 function readFile(input){
@@ -96,7 +91,6 @@ function pwChange(){
 document.addEventListener("click",e=>{
   /* açık menüleri dışarı tıklayınca kapat */
   if(UI.menu&&!e.target.closest(".menu")&&!e.target.closest("[data-act=menu]")){UI.menu=null;render();}
-  if(!e.target.closest(".search")){const r=$("#sres");if(r)r.innerHTML="";}
   const el=e.target.closest("[data-act]");if(!el)return;
   const a=el.dataset.act;
   if((a==="veil"||(a==="tileclose"&&el.classList.contains("tveil")))&&e.target!==el)return;
@@ -114,35 +108,45 @@ document.addEventListener("click",e=>{
     case "switchuser":if(SERVER){location.href="cikis";break;}setMe(null);WZ=null;go({v:"inbox"});break;
     case "menu":UI.menu=UI.menu===el.dataset.m?null:el.dataset.m;render();break;
     case "company":DB.aktif=el.dataset.k;save();WZ=null;go({v:ROUTE.v==="worker"||ROUTE.v==="new"?"workers":ROUTE.v});break;
-    case "nav":if(el.dataset.v==="new"){newWizard();}WZ=el.dataset.v==="new"?WZ:null;go({v:el.dataset.v});break;
+    case "nav":UI.wlq="";if(el.dataset.v==="new"){newWizard();}WZ=el.dataset.v==="new"?WZ:null;go({v:el.dataset.v});break;
     case "new":newWizard();go({v:"new"});break;
     case "open":{const w=DB.isciler.find(x=>x.id===el.dataset.id);if(!w)break;
       if(userCos(me()).includes(w.sirket))DB.aktif=w.sirket;
-      go({v:"worker",id:w.id,mode:"next",sel:el.dataset.s||null});break;}
-    case "wf":ROUTE.f=el.dataset.f;render();break;
-    case "qsel":ROUTE.sel=el.dataset.k;UI.form=null;render();break;
+      closeModal();go({v:"worker",id:w.id});break;}
     case "mode":ROUTE.mode=el.dataset.m;render();break;
-    case "tile":ROUTE.tile=el.dataset.k;UI.form=null;render();break;
+    case "stab":ROUTE.mode=null;ROUTE.tab=el.dataset.t;render();break;
+    case "tile":closeModal();ROUTE.tile=el.dataset.k;ROUTE.mode=null;UI.form=null;UI.ayr=null;UI.evna=null;UI.evops=null;UI.prevAcik=null;render();break;
+    case "ayrac":UI.ayr=UI.ayr===el.dataset.k?null:el.dataset.k;render();break;
+    case "evnaac":UI.evna=UI.evna===el.dataset.k?null:el.dataset.k;render();break;
+    case "evops":UI.evops=el.dataset.k;render();break;
+    case "qdaha":UI.qdaha=UI.qdaha||{};UI.qdaha[el.dataset.i]=true;render();break;
+    case "wfac":if(UI.wfAcik||ROUTE.f&&ROUTE.f!=="aktif"||Object.values(UI.wsf||{}).some(Boolean)){UI.wfAcik=false;UI.wsf={};ROUTE.f="aktif";}else UI.wfAcik=true;render();break;
+    case "stekle":UI.stEkle=true;render();$("#nAd").focus();break;
+    case "fsek":UI.form1=el.dataset.f;render();break;
+    case "tkv":TK.v=el.dataset.v;TK.n=20;try{localStorage.setItem("isciTakip.takvim",TK.v);}catch(e){}render();break;
+    case "tkgit":{const y=+el.dataset.y,d=TK.d||today();TK.n=20;TK.d=!y?null:TK.v==="ay"?addMonths(d.slice(0,7)+"-01",y):addDays(haftaBasi(d),y*(TK.v==="hafta"?7:14));
+      /* bugünün dönemine gelinince bugün esas alınır */
+      if(TK.d&&(TK.v==="ay"?TK.d.slice(0,7)===today().slice(0,7):TK.d===haftaBasi(today())))TK.d=null;render();break;}
+    case "tkgun":gunPencere(el.dataset.d,el.dataset.a);break;
+    case "tkdaha":TK.n+=40;render();break;
     case "evr":evrakSet(el.dataset.k,el.dataset.e,"tamam");break;
     case "evrna":evrakSet(el.dataset.k,el.dataset.e,"na");break;
     case "tileclose":ROUTE.tile=null;UI.form=null;render();break;
-    case "wsel":{const w=curWorker();const x=w&&(w.surecler||[]).flatMap(p=>p.adimlar.map(s=>({p,s}))).find(x=>x.s.id===el.dataset.s);ROUTE.mode="all";ROUTE.tile=x?key(w,x.p,x.s):null;UI.form=null;render();break;}
     case "done":completeStep(el.dataset.k,"tamam");break;
     case "bulkopen":bulkModal();break;
     case "yapt":{const x=findByKey(el.dataset.k);if(!x.s)break;const i=+el.dataset.i,a=new Set(x.s.isaret||[]);a.has(i)?a.delete(i):a.add(i);x.s.isaret=[...a].sort((m,n)=>m-n);save();render();break;}
     case "prevac":UI.prevAcik=UI.prevAcik===el.dataset.k?null:el.dataset.k;render();break;
     case "sunucugerek":toast("Taranmış belge yükleme ofis sunucusunda çalışır; belgeler sunucu bilgisayarında saklanır. Bu kopyada (internet sitesi veya tek dosya) yapılamaz.");break;
-    case "qfac":UI.qfAcik=!UI.qfAcik;if(!UI.qfAcik)UI.qf={st:"",ad:"",late:false};render();break;
+    case "qfac":UI.qfAcik=!(UI.qfAcik||UI.qf&&(UI.qf.ad||UI.qf.st));if(!UI.qfAcik)UI.qf={st:"",ad:""};render();break;
     case "sacik":{UI.acik=UI.acik||{};UI.acik[el.dataset.id]=!UI.acik[el.dataset.id];render();break;}
-    case "evrakgit":{const w=curWorker();const p=w&&(w.surecler||[]).find(x=>x.tur==="giris");const st=p&&p.adimlar.find(x=>x.eylem==="evrak");if(st){ROUTE.mode="all";ROUTE.tile=key(w,p,st);render();}break;}
     case "bsil":belgeKaldir(el.dataset.wid,el.dataset.b);break;
     case "doldur":{const w=DB.isciler.find(x=>x.id===el.dataset.wid);if(w)doldurIndir(w,el.dataset.kod);break;}
     case "wsort":{const k=el.dataset.s,o=UI.wsort||{k:"ad",d:1};UI.wsort={k,d:o.k===k?-o.d:1};render();break;}
-    case "wsfclear":UI.wsf={};render();break;
-    case "qfclear":UI.qf={st:"",ad:"",late:false};render();break;
+    case "wsfclear":UI.wsf={};ROUTE.f="aktif";UI.wfAcik=false;render();break;
+    case "qfclear":UI.qf={st:"",ad:""};UI.qfAcik=false;render();break;
     case "bulkok":{const t=$("#bkDate").value||today(),n=$("#bkNote").value.trim();if(t>today()){toast("İleri tarihli kayıt yapılamaz.");break;}
       let ok=0,sk=0;document.querySelectorAll("[data-bk]:checked").forEach(cb=>{const {w,p,s}=findByKey(cb.dataset.bk);if(!s||s.eylem||closedStatus(s)||(s.enGec&&t<s.enGec)||(s.kapi&&prevOpen(p,s).length)){sk++;return;}stamp(s,"tamam",t,n);saglikEsitle(w,s);checkProcClose(w,p);ok++;});
-      save();closeModal();ROUTE.sel=null;render();toast(`${ok} işçide kaydedildi.${sk?` ${sk} kayıt atlandı (süresi gelmemiş veya işbaşı onayı).`:""}`);break;}
+      save();closeModal();render();toast(`${ok} işçide kaydedildi.${sk?` ${sk} kayıt atlandı (süresi gelmemiş veya işbaşı onayı).`:""}`);break;}
     case "evrakeksik":{const k=el.dataset.k,{w}=findByKey(k);const D=evrakDurum(w);
       ask("Eksik evrakla kapat",`Şu zorunlu belgeler henüz teslim alınmadı: ${D.eksik.map(e=>e.ad).join(", ")}. Adım yine de kapatılsın mı? Eksikler işçinin dosyasında görünmeye devam eder.`,"Kapat",()=>completeStep(k,"tamam",today(),"Eksik evrakla kapatıldı: "+D.eksik.map(e=>e.ad).join(", ")));break;}
     case "formopen":UI.form=el.dataset.k;render();{const n=$("#fNote");if(n)n.focus();}break;
@@ -162,13 +166,15 @@ document.addEventListener("click",e=>{
       if(userCos(me()).includes(hedef))DB.aktif=hedef;
       save();go({v:"worker",id:nw.id,mode:"info"});toast("Yeni şirkette kayıt açıldı.");});break;}
     case "opt":WZ.c[el.dataset.k]=el.dataset.v;if(el.dataset.k==="cekirdek"&&el.dataset.v==="evet")WZ.c.projeSirasi="";render();break;
+    case "wteb":UI.wteb=true;render();{const t=$('[data-w="k.tebligat"]');if(t)t.focus();}break;
+    case "wadim":UI.wadim=!UI.wadim;render();break;
     case "wnext":if(validateStep())WZ.adim++;render();break;
     case "wback":WZ.err={};WZ.adim--;render();break;
     case "wsave":{
       {const tc=(WZ.k.tc||"").trim(), dup=tc&&DB.isciler.find(x=>x.sirket===WZ.co&&x.durum==="aktif"&&x.kimlik.tc===tc);
         if(dup){ask("Bu kişinin kaydı zaten var",`${fullName(dup)} bu T.C. numarasıyla ${COMPANIES[WZ.co].ad} altında aktif çalışıyor. Aynı kişi için ikinci kayıt açılmaz; var olan dosyayı açabilirsiniz.`,"Var olan dosyayı aç",()=>{WZ=null;go({v:"worker",id:dup.id});});break;}}
       const w=draftWorker();w.surecler=[iseGirisSureci(w)];DB.isciler.push(w);save();WZ=null;
-      go({v:"worker",id:w.id,mode:"next"});toast("Kayıt açıldı. Adımlar ilgili kişilere düştü.");break;}
+      go({v:"worker",id:w.id});toast("Kayıt açıldı. İşler ilgili kişilere düştü.");break;}
     case "procmenu":openProcMenu();break;
     case "newproc":openProcModal(el.dataset.k);break;
     case "pmopt":PM.c[el.dataset.q]=el.dataset.v;PROCS[PM.k].sorular.forEach(q=>{if(q.kosul&&!q.kosul(PM.c))delete PM.c[q.id];});drawProcModal();break;
@@ -190,9 +196,9 @@ document.addEventListener("click",e=>{
       WZ.i.santiye=st.id;closeModal();render();toast(`${st.ad} eklendi ve seçildi.`);break;}
     case "addsite":{const co=curCo(),ad=$("#nAd").value.trim();if(!ad){$("#nAd").focus();break;}
       if((DB.santiyeler[co]||[]).some(s=>s.ad.toLocaleLowerCase("tr")===ad.toLocaleLowerCase("tr"))){toast("Bu adla bir şantiye zaten var.");break;}
-      (DB.santiyeler[co]=DB.santiyeler[co]||[]).push({id:uid(),ad,kod:$("#nKod").value.trim(),sgk:$("#nSgk").value.trim()});save();render();toast("Şantiye eklendi.");break;}
+      (DB.santiyeler[co]=DB.santiyeler[co]||[]).push({id:uid(),ad,kod:$("#nKod").value.trim(),sgk:$("#nSgk").value.trim()});UI.stEkle=false;save();render();toast("Şantiye eklendi.");break;}
     case "editsite":{const st=(DB.santiyeler[curCo()]||[]).find(s=>s.id===el.dataset.id);if(!st)break;
-      modal("Şantiyeyi düzenle",`<div class="grid2"><label class="fld full"><span>Şantiyenin adı</span><input class="inp" id="esAd" value="${esc(st.ad)}"></label><label class="fld"><span>Kısa kod <em>(isteğe bağlı)</em></span><input class="inp" id="esKod" value="${esc(st.kod||"")}"></label><label class="fld"><span>SGK işyeri sicil no</span><input class="inp mono" id="esSgk" value="${esc(st.sgk||"")}"></label></div><p class="err" id="esErr"></p>`,`<button class="btn" data-act="closemodal">Vazgeç</button><button class="btn p" data-act="editsiteok" data-id="${st.id}">Kaydet</button>`);break;}
+      modal("Şantiyeyi düzenle",`<div class="grid2"><label class="fld full"><span>Şantiyenin adı</span><input class="inp" id="esAd" value="${esc(st.ad)}"></label><label class="fld"><span>Kısa kod <em>(isteğe bağlı)</em></span><input class="inp" id="esKod" value="${esc(st.kod||"")}"></label><label class="fld"><span>SGK işyeri sicil no</span><input class="inp mono" id="esSgk" value="${esc(st.sgk||"")}"></label></div><p class="err" id="esErr"></p>`,`${activeIn(curCo()).some(w=>w.is.santiye===st.id)?"":`<button class="btn warn sola" data-act="delsite" data-id="${st.id}">Kaldır</button>`}<button class="btn" data-act="closemodal">Vazgeç</button><button class="btn p" data-act="editsiteok" data-id="${st.id}">Kaydet</button>`);break;}
     case "editsiteok":{const L=DB.santiyeler[curCo()]||[],st=L.find(s=>s.id===el.dataset.id),ad=$("#esAd").value.trim();if(!st)break;
       if(!ad){$("#esErr").textContent="Şantiyenin adı yazılmalı.";break;}
       if(L.some(s=>s!==st&&s.ad.toLocaleLowerCase("tr")===ad.toLocaleLowerCase("tr"))){$("#esErr").textContent="Bu adla başka bir şantiye var.";break;}
@@ -249,24 +255,20 @@ document.addEventListener("click",e=>{
 });
 document.addEventListener("change",e=>{if(e.target.matches("[data-restore]"))readFile(e.target);
   if(e.target.matches("[data-upload]"))belgeYukle(e.target);
-  if(e.target.dataset.qf){const f=e.target.dataset.qf;UI.qf=UI.qf||{};UI.qf[f]=f==="late"?e.target.checked:e.target.value;ROUTE.sel=null;render();}
+  if(e.target.dataset.qf){const f=e.target.dataset.qf;UI.qf=UI.qf||{};UI.qf[f]=e.target.value;render();}
+  if(e.target.matches("[data-wf]")){ROUTE.f=e.target.value;UI.wfAcik=true;render();}
   if(e.target.dataset.wsf){UI.wsf=UI.wsf||{};UI.wsf[e.target.dataset.wsf]=e.target.value;render();}});
 document.addEventListener("input",e=>{
-  if(e.target.dataset.input==="wfilter"){UI.wq=e.target.value;const q=UI.wq.trim().toLocaleLowerCase("tr");document.querySelectorAll(".wit").forEach(b=>b.classList.toggle("hidden",!!q&&!b.dataset.n.includes(q)));return;}
-  if(e.target.dataset.input==="wlfilter"){const q=e.target.value.trim().toLocaleLowerCase("tr");document.querySelectorAll("tr[data-n]").forEach(r=>r.classList.toggle("hidden",!!q&&!r.dataset.n.includes(q)));return;}
-  if(e.target.dataset.input!=="search")return;
-  const q=e.target.value.trim().toLocaleLowerCase("tr"), box=$("#sres");
-  if(!q){box.innerHTML="";return;}
-  const cos=userCos(me());
-  const hits=DB.isciler.filter(w=>cos.includes(w.sirket)&&(fullName(w).toLocaleLowerCase("tr").includes(q)||w.kimlik.tc.includes(q))).slice(0,15);
-  box.innerHTML=`<div class="sres">${hits.length?hits.map(w=>`<button data-act="open" data-id="${w.id}"><b style="font-weight:600">${esc(fullName(w))}</b><small>${esc(w.is.gorev)}, ${COMPANIES[w.sirket].ad}${w.durum!=="aktif"?", ayrıldı":""}</small></button>`).join(""):`<div class="none">Eşleşen işçi yok.</div>`}</div>`;
+  const g=e.target.dataset.input;
+  if(g==="wfilter"){UI.wq=e.target.value;const q=UI.wq.trim().toLocaleLowerCase("tr");document.querySelectorAll(".wit").forEach(b=>b.classList.toggle("hidden",!!q&&!araEslesir(b.dataset.n,q)));}
+  if(g==="wlfilter"){UI.wlq=e.target.value;araUygula();}
 });
 document.addEventListener("keydown",e=>{
   if(e.key==="Escape"){closeModal();if(ROUTE.tile){ROUTE.tile=null;UI.form=null;render();}if(UI.menu){UI.menu=null;render();}}
-  if(e.key==="Enter"&&e.target.dataset.input==="search"){const b=$("#sres button");if(b)b.click();}
+  if(e.key==="Enter"&&/^w/.test(e.target.dataset.input||"")){const b=[...document.querySelectorAll(".wit,table.isci tr[data-n]")].find(x=>!x.classList.contains("hidden"));if(b)b.click();}
   if(e.key==="Enter"&&e.target.id==="askIn"){e.preventDefault();const y=$("[data-act=askyes]");if(y)y.click();return;}
   /* tıklanabilir tablo satırları ve kartlar klavyeyle de açılır */
-  if((e.key==="Enter"||e.key===" ")&&e.target.matches("tr[data-act],.tile[data-act],.qi[data-act],[role=button][data-act]")){e.preventDefault();e.target.click();return;}
+  if((e.key==="Enter"||e.key===" ")&&e.target.matches("tr[data-act]")){e.preventDefault();e.target.click();return;}
   /* açık pencerede Tab dışarı kaçmaz */
   if(e.key==="Tab"){const dlg=document.querySelector("#modalRoot .dlg")||document.querySelector(".tdlg");if(!dlg)return;
     const f=[...dlg.querySelectorAll('button,a[href],input:not(.hidden),select,textarea,[tabindex]:not([tabindex="-1"])')].filter(x=>!x.disabled&&x.offsetParent!==null);if(!f.length)return;

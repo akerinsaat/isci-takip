@@ -137,9 +137,10 @@ function pdfEvrakWorker(w){
     <div class="p-imza"><div>Teslim eden işçi, ad soyad, imza</div><div>Teslim alan, ad soyad, imza</div></div>
     <div class="p-alt">${co.eposta}</div>`,`İşe Başlama Evrakları - ${fullName(w)}`,false);
 }
+function dlRows(items){return items.map(([a,t,k])=>`<button data-act="dl" data-x="${a}"><span class="ft">${k==="x"?"Excel":k==="z"?"ZIP":"PDF"}</span>${t}</button>`).join("");}
 function dlMenu(id,items,sm){
   const open=UI.menu===id;
-  return `<span class="dlw${sm?" sm":""}"><button class="btn${sm?" sq":""}" data-act="menu" data-m="${id}" title="Excel veya PDF olarak indir">${ic("down",16)}${sm?"":" İndir"}</button>${open?`<div class="menu dlm">${items.map(([a,t,k])=>`<button data-act="dl" data-x="${a}"><span class="ft ${k}">${k==="x"?"XLSX":k==="z"?"ZIP":"PDF"}</span>${t}</button>`).join("")}</div>`:""}</span>`;
+  return `<span class="dlw"><button class="${sm?"ibtn":"btn"}" data-act="menu" data-m="${id}" title="İndir" aria-label="İndir">${ic("down",sm?18:16)}${sm?"":" İndir"}</button>${open?`<div class="menu sag">${dlRows(items)}</div>`:""}</span>`;
 }
 function runExport(x){
   UI.menu=null;render();

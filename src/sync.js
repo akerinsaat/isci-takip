@@ -142,7 +142,7 @@ async function pullShared(){
   }catch(e){if(!e.oturum){SHARED.err=e.message||String(e);renderSync();}}
 }
 /* yalnız sol alttaki eşitleme göstergesini tazele */
-function renderSync(){const f=document.querySelector("nav.side .foot");if(!f){return;}const t=syncFoot();f.outerHTML=t;}
+function renderSync(){const f=document.querySelector(".menu .foot");if(f)f.outerHTML=syncFoot();const b=document.getElementById("esit");if(b)b.outerHTML=syncBar();}
 window.addEventListener("beforeunload",e=>{if(SERVER&&(DIRTY||SHARED.pending)){keepPending();e.preventDefault();e.returnValue="";}});
 /* yazı yazılırken ekranı yenileme */
 function softRender(){const a=document.activeElement;if(a&&/INPUT|SELECT|TEXTAREA/.test(a.tagName))return;if($("#modalRoot").innerHTML)return;render();}

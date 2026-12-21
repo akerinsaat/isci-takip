@@ -8,13 +8,6 @@ function belgeler(w,f){return (w.belgeler||[]).filter(b=>!b.kaldirildi&&(!f||Obj
 function belgeUrl(w,b){return `api/belge/${encodeURIComponent(w.id)}/${b.id}`;}
 function kb(n){return n>1048576?(n/1048576).toFixed(1).replace(".",",")+" MB":Math.max(1,Math.round(n/1024))+" KB";}
 const BELGE_KABUL=".pdf,.jpg,.jpeg,.png,.heic,.docx,.doc,.xlsx,.txt,image/*,application/pdf";
-/* adım veya evrak kartında belge listesi ve "Belge ekle" düğmesi */
-function belgeKutusu(w,hedef){
-  if(!SERVER)return "";
-  const L=belgeler(w,hedef), at=hedef.adim?`data-adim="${hedef.adim}"`:`data-evrak="${hedef.evrak}"`;
-  return `<div class="bkutu">${L.map(b=>`<div class="bsat">${ic("doc",15)}<a href="${belgeUrl(w,b)}" target="_blank" rel="noopener">${esc(b.ad)}</a><small>${kb(b.boyut)}, ${shortDate(b.tarih)} ${esc(shortName(b.kisi))}</small><button class="lnk mute" data-act="bsil" data-wid="${w.id}" data-b="${b.id}" title="Belgeyi kaldır">kaldır</button></div>`).join("")}
-    <label class="lnk bekle">${ic("plus",14)} ${L.length?"Başka belge ekle":"Taranmış belge veya fotoğraf ekle"}<input type="file" class="hidden" accept="${BELGE_KABUL}" multiple data-upload data-wid="${w.id}" ${at}></label></div>`;
-}
 async function belgeYukle(inp){
   const w=DB.isciler.find(x=>x.id===inp.dataset.wid);if(!w)return;
   const files=[...inp.files];inp.value="";

@@ -44,4 +44,4 @@ Tek dosyayı üretmek için:
 python3 src/build.py "dist/İşçi Takip.html"
 ```
 
-Yazı tipleri (Inter, Barlow Condensed, IBM Plex Mono) SIL Open Font License ile dağıtılır.
+Yazı tipi (Libre Franklin) SIL Open Font License ile dağıtılır.
