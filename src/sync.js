@@ -24,7 +24,7 @@ function entities(d){
   (d.isciler||[]).forEach(w=>{out.push(["w:"+w.id,w,strip(w,["surecler","kimlik","is","kararlar","evrak","belgeler"])]);
     /* kimlik, iş ve sözleşme bilgileri ayrı ayrı izlenir: biri telefonu düzeltirken öbürünün işaretlediği evrak kaybolmaz */
     ["kimlik","is","kararlar"].forEach(f=>{if(w[f]&&typeof w[f]==="object")out.push(["w"+f+":"+w.id,w[f],strip(w[f],[])]);});
-    (w.belgeler||[]).forEach(b=>out.push(["b:"+b.id,b,strip(b,[])]));
+    (w.belgeler||[]).forEach(b=>out.push(["b:"+w.id+":"+b.id,b,strip(b,[])]));
     (w.surecler||[]).forEach(p=>{out.push(["p:"+p.id,p,strip(p,["adimlar"])]);(p.adimlar||[]).forEach(s=>out.push(["a:"+s.id,s,strip(s,[])]));});});
   return out;
 }
@@ -72,7 +72,8 @@ function cache(){if(!SERVER){try{localStorage.setItem(KEY,JSON.stringify(DB));}c
 let CLOCK_OFF=0;
 function clockFrom(r){const t=+r.headers.get("X-Sunucu-Zaman");if(t)CLOCK_OFF=t-Date.now();}
 function nowMs(){return Date.now()+CLOCK_OFF;}
-const PENDKEY="akerGrubuIsciTakip.bekleyen";
+/* bekleyen kayıt kişiye özeldir: aynı sekmede sonra giren kişinin adına gönderilmez */
+const PENDKEY="akerGrubuIsciTakip.bekleyen."+(window.SUNUCU_KULLANICI||"");
 function keepPending(){if(SERVER&&(DIRTY||SHARED.pending)){try{sessionStorage.setItem(PENDKEY,JSON.stringify(DB));}catch(e){}}}
 function toLogin(){keepPending();location.href="giris";const e=new Error("Oturum süresi doldu.");e.oturum=true;throw e;}
 async function readShared(known){
@@ -99,7 +100,9 @@ async function writeShared(d,base){
   const w=await SHARED.handle.createWritable();await w.write(JSON.stringify(d,null,1));await w.close();return {};}
 let WRITING=Promise.resolve(), DIRTY=false, RETRY=null;
 /* sunucu yedekten geri döndüyse (yeni dönem) eldeki eski kayıt birleştirilmez, sunucudaki alınır */
-function adoptRemote(remote,msg){DB=remote;snapshot(DB);try{sessionStorage.removeItem(PENDKEY);}catch(e){}SHARED.pending=false;DIRTY=false;if(msg)toast(msg);render();}
+function adoptRemote(remote,msg){DB=remote;snapshot(DB);try{sessionStorage.removeItem(PENDKEY);}catch(e){}SHARED.pending=false;DIRTY=false;cache();if(msg)toast(msg);render();}
+/* ortak dosyada yedeğe dönüş ve toplu silme: dosyadaki eski kayıtlar geri birleşmez, diğer bilgisayarlar da yeni hâli alır */
+function yeniDonem(){if(!SERVER&&SHARED.state==="ok"){DB.donem=uid();SHARED.force=true;}}
 function saveShared(){
   DIRTY=true;
   WRITING=WRITING.then(async()=>{
@@ -109,8 +112,8 @@ function saveShared(){
       for(let i=0;;i++){
         if(!SERVER||i>0||SHARED.pending){
           const remote=await readShared();
-          if(remote&&SERVER&&(remote.donem||"")!==(DB.donem||"")){adoptRemote(remote,"Kayıtlar yönetici tarafından yedekten geri yüklendi. Son değişikliğiniz uygulanmadı; lütfen kontrol edip yeniden yapın.");return;}
-          if(remote&&(remote.rev||0)!==(DB.rev||0)){const before=JSON.stringify(DB);DB=mergeDB(remote,DB);changed=changed||JSON.stringify(DB)!==before;}
+          if(remote&&!SHARED.force&&(remote.donem||"")!==(DB.donem||"")){adoptRemote(remote,"Kayıtlar yönetici tarafından yedekten geri yüklendi. Son değişikliğiniz uygulanmadı; lütfen kontrol edip yeniden yapın.");return;}
+          if(remote&&!SHARED.force&&(remote.rev||0)!==(DB.rev||0)){const before=JSON.stringify(DB);DB=mergeDB(remote,DB);changed=changed||JSON.stringify(DB)!==before;}
           if(!remote&&SERVER)SHARED.base=0;
         }
         const base=SHARED.base;
@@ -118,7 +121,7 @@ function saveShared(){
         try{res=await writeShared(DB,base)||{};break;}
         catch(e){if(!e.cakisma||i>=8)throw e;await new Promise(r=>setTimeout(r,150+Math.random()*400*i));}
       }
-      cache();snapshot(DB);
+      cache();snapshot(DB);SHARED.force=false;
       SHARED.last=nowHM();SHARED.err="";SHARED.pending=false;try{sessionStorage.removeItem(PENDKEY);}catch(e){}
       if(res.duzeltildi){const remote=await readShared();if(remote)adoptRemote(remote,"Yetkinizin dışındaki bir değişiklik sunucuda geri alındı."+(res.notlar&&res.notlar.length?" ("+res.notlar[0]+")":""));return;}
       if(changed)softRender();else renderSync();
@@ -136,7 +139,7 @@ async function pullShared(){
   if(SHARED.pending)return saveShared();
   try{const remote=await readShared(SERVER);
     if(remote==="same"){}
-    else if(remote&&SERVER&&(remote.donem||"")!==(DB.donem||"")){adoptRemote(remote,"Kayıtlar yönetici tarafından yedekten geri yüklendi.");}
+    else if(remote&&(remote.donem||"")!==(DB.donem||"")){adoptRemote(remote,"Kayıtlar yönetici tarafından yedekten geri yüklendi.");}
     else if(remote&&(SERVER?(remote.rev||0)!==(DB.rev||0):(remote.rev||0)>(DB.rev||0))){const r=remote.rev;DB=mergeDB(remote,DB);DB.rev=r;cache();snapshot(DB);softRender();}
     SHARED.last=nowHM();if(SHARED.err){SHARED.err="";renderSync();}
   }catch(e){if(!e.oturum){SHARED.err=e.message||String(e);renderSync();}}
@@ -145,7 +148,10 @@ async function pullShared(){
 function renderSync(){const f=document.querySelector(".menu .foot");if(f)f.outerHTML=syncFoot();const b=document.getElementById("esit");if(b)b.outerHTML=syncBar();}
 window.addEventListener("beforeunload",e=>{if(SERVER&&(DIRTY||SHARED.pending)){keepPending();e.preventDefault();e.returnValue="";}});
 /* yazı yazılırken ekranı yenileme */
-function softRender(){const a=document.activeElement;if(a&&/INPUT|SELECT|TEXTAREA/.test(a.tagName))return;if($("#modalRoot").innerHTML)return;render();}
+function softRender(){const a=document.activeElement;if(a&&/INPUT|SELECT|TEXTAREA/.test(a.tagName))return;if($("#modalRoot").innerHTML)return;
+  /* yarım kalan yazı silinmesin */
+  if([...document.querySelectorAll("#app input:not([type=file]):not([type=checkbox]):not([data-input]),#app textarea")].some(i=>i.value!==i.defaultValue))return;
+  render();}
 
 /* --- bağlanma --- */
 async function attach(handle,{create}={}){
@@ -176,21 +182,23 @@ async function reconnect(){
 }
 async function goLocal(){SHARED.handle=null;SHARED.state="local";SHARED.name="";await kvSet("handle",undefined);render();toast("Kayıtlar bundan sonra yalnız bu bilgisayarda tutulur.");}
 
-async function bootServer(){
-  SHARED.name="ofis sunucusu";
-  try{const remote=await readShared();
+async function sunucuyaBaglan(){
+  const remote=await readShared();
     if(remote)DB=remote;else{DB=blank();SHARED.base=0;}
-    snapshot(DB);SHARED.state="ok";SHARED.last=nowHM();
+    snapshot(DB);SHARED.state="ok";SHARED.err="";SHARED.last=nowHM();
     /* oturum düşmeden önce kaydedilemeyen değişiklikler */
     let p=null;try{p=JSON.parse(sessionStorage.getItem(PENDKEY)||"null");}catch(e){}
     if(p&&p.isciler&&(p.donem||"")===(DB.donem||"")){DB=mergeDB(DB,migrate(Object.assign(blank(),p)));DB.rev=SHARED.base;markChanges(DB);saveShared();toast("Oturum kapanmadan önce kaydedilemeyen değişiklikler sunucuya gönderildi.");}
     else{try{sessionStorage.removeItem(PENDKEY);}catch(e){}}
-  }catch(e){if(e.oturum)return;SHARED.err=e.message||String(e);SHARED.state="down";}
+}
+async function bootServer(){
+  SHARED.name="ofis sunucusu";
+  try{await sunucuyaBaglan();}catch(e){if(e.oturum)return;SHARED.err=e.message||String(e);SHARED.state="down";}
   render();
   setInterval(()=>{if(SHARED.state==="down")bootServerRetry();else pullShared();},10000);
   window.addEventListener("focus",pullShared);
 }
-async function bootServerRetry(){try{const remote=await readShared();if(remote)DB=remote;snapshot(DB);SHARED.state="ok";SHARED.err="";render();}catch(e){}}
+async function bootServerRetry(){try{await sunucuyaBaglan();render();}catch(e){}}
 async function bootShared(){
   if(SERVER){return bootServer();}
   if(!FS_OK){render();return;}

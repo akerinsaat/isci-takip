@@ -12,7 +12,7 @@ function completeStep(k,durum,tarih,not,gerekce){
         <label class="fld"><span>Gerekçe</span><textarea class="inp" id="gateWhy" rows="3"></textarea></label><p class="err" id="gateErr"></p>`,
         `<button class="btn" data-act="closemodal">Vazgeç</button><button class="btn warn" data-act="gateok">Gerekçeyle onayla</button>`);return;}
   }
-  if(s.enGec&&(tarih||today())<s.enGec){toast("Bu adım "+tr(s.enGec)+" tarihinden önce yapılamaz.");return;}
+  if(s.enGec&&durum!=="na"&&(tarih||today())<s.enGec){toast("Bu adım "+tr(s.enGec)+" tarihinden önce yapılamaz.");return;}
   if((tarih||today())>today()){toast("İleri tarihli kayıt yapılamaz.");return;}
   stamp(s,durum,tarih||today(),gerekce?((not?not+", ":"")+"Eksik adımlarla onaylandı. Gerekçe: "+gerekce):(not||""));
   saglikEsitle(w,s);
@@ -35,10 +35,13 @@ function evrakSet(k,e,val){
 }
 function undoStep(k){
   const {w,p,s}=findByKey(k);if(!s)return;
+  if(w.durum==="devredildi"&&s.eylem!=="devret"){toast("Bu işçi diğer şirkete devredildi; önce devir adımını geri alın.");return;}
+  if(w.durum==="ayrildi"&&p.tur!=="ayrilis"){toast("Bu işçi ayrıldı; önce ayrılış adımlarını geri alın.");return;}
   if((s.eylem==="devret"||p.tur==="ayrilis")&&p.adimlar.some(o=>o.id!==s.id&&closedStatus(o)&&(o.kayit||"")>(s.kayit||""))){toast("Bundan sonra işaretlenmiş adımlar var; önce onları geri alın.");return;}
   if(s.eylem==="devret"&&w.durum==="devredildi"){
     const nw=DB.isciler.find(x=>x.oncekiKayit===w.id&&x.durum==="aktif");
     const esik=s.kayit?new Date(Date.parse(s.kayit)+5000).toISOString():"";
+    if(!nw&&!userCos(me()).includes(p.cevaplar.hedef)){toast("Yeni şirketteki kaydı görme yetkiniz yok; devri o şirketi gören bir kullanıcı veya yönetici geri alabilir.");return;}
     if(nw&&(nw.surecler||[]).some(o=>o.adimlar.some(a=>a.kayit&&a.kayit>esik)||Object.values(nw.evrak||{}).some(e=>e&&e.d&&(e.kayit||"")>esik))){toast(`Yeni şirketteki kayıtta işlem yapılmış; devir geri alınamaz. Gerekirse ${COMPANIES[nw.sirket].ad} kaydı için ayrılış süreci açın.`);return;}
     if(nw){bury(nw.id);DB.isciler=DB.isciler.filter(x=>x.id!==nw.id);}
     w.durum="aktif";
@@ -46,7 +49,9 @@ function undoStep(k){
   if(p.tur==="ayrilis"&&w.durum==="ayrildi"){w.durum="aktif";delete w.ayrilis;(w.surecler||[]).forEach(o=>{if(o.ayrilislaKapandi){o.kapandi=null;delete o.ayrilislaKapandi;}});}
   const u=me();
   (s.gecmis=s.gecmis||[]).push({islem:"geri alındı",kisi:u?u.ad:"",zaman:new Date(nowMs()).toISOString(),onceki:{durum:s.durum,kisi:s.kisi,tarih:s.tarih,saat:s.saat,not:s.not||""}});
-  s.durum="bekliyor";s.tarih="";s.kisi="";s.kisiId="";s.kisiRol="";s.saat="";s.kayit="";s.not="";p.kapandi=null;
+  s.durum="bekliyor";s.tarih="";s.kisi="";s.kisiId="";s.kisiRol="";s.saat="";s.kayit="";s.not="";s.oto=false;p.kapandi=null;
+  /* kalıcı nakil geri alınınca bağlı şantiye de eski hâline döner */
+  if(p.oncekiSantiye!==undefined){if(w.is.santiye===p.cevaplar.yeni)w.is.santiye=p.oncekiSantiye;delete p.oncekiSantiye;}
   saglikEsitle(w,s);
   save();document.querySelectorAll(".toast").forEach(x=>x.remove());
   ROUTE.tile=null;
@@ -62,7 +67,7 @@ function readFile(input){
     try{migrate(Object.assign(blank(),JSON.parse(rd.result)));}catch(_){toast("Yedek dosyasının yapısı bozuk; yüklenmedi.");return;}
     ask("Yedekten geri yükle",`Yedekte ${d.isciler.length} işçi kaydı var. Şu anki bütün kayıtların yerine geçer; o tarihten sonra yapılan işlemler kaybolur.${SERVER?" Herkesin ekranı bu yedeğe döner.":""}`,"Geri yükle",async()=>{
       if(SERVER){const r=await api("api/geri-yukle",{veri:d});if(r)location.reload();return;}
-      DB=migrate(Object.assign(blank(),d));save();setMe(null);go({v:"inbox"});toast("Yedek yüklendi.");},{danger:true});};
+      DB=migrate(Object.assign(blank(),d));yeniDonem();save();setMe(null);go({v:"inbox"});toast("Yedek yüklendi.");},{danger:true});};
   rd.readAsText(f);
 }
 /* sunucuya yönetim istekleri */
@@ -88,12 +93,15 @@ function pwChange(){
   $("#pwOld").focus();
 }
 
+/* pencere içinde basılıp dışarıda bırakılan fare (metin seçerken) pencereyi kapatmaz */
+let BASILAN=null;
+document.addEventListener("mousedown",e=>{BASILAN=e.target;});
 document.addEventListener("click",e=>{
   /* açık menüleri dışarı tıklayınca kapat */
   if(UI.menu&&!e.target.closest(".menu")&&!e.target.closest("[data-act=menu]")){UI.menu=null;render();}
   const el=e.target.closest("[data-act]");if(!el)return;
   const a=el.dataset.act;
-  if((a==="veil"||(a==="tileclose"&&el.classList.contains("tveil")))&&e.target!==el)return;
+  if((a==="veil"||(a==="tileclose"&&el.classList.contains("tveil")))&&(e.target!==el||BASILAN&&BASILAN!==el))return;
   switch(a){
     case "setup":{
       const ad=$("#suAd").value.trim();if(!ad){$("#suErr").textContent="Adı soyadı yazılmalı.";break;}
@@ -104,14 +112,14 @@ document.addEventListener("click",e=>{
         DB.kullanicilar.push(u);save();
         WRITING.then(()=>SHARED.pending?null:api("api/sifre",{hedef:u.id,yeni:p1})).then(r=>{if(r)location.reload();});break;}
       DB.kullanicilar.push(u);save();setMe(u.id);go({v:"sites"});toast("Hoş geldiniz. Önce şantiyeleri ekleyin.");break;}
-    case "login":setMe(el.dataset.id);ROUTE={v:"inbox"};{const u=me();if(!userCos(u).includes(DB.aktif))DB.aktif=userCos(u)[0];}render();break;
+    case "login":setMe(el.dataset.id);ROUTE={v:"inbox"};render();break;
     case "switchuser":if(SERVER){location.href="cikis";break;}setMe(null);WZ=null;go({v:"inbox"});break;
     case "menu":UI.menu=UI.menu===el.dataset.m?null:el.dataset.m;render();break;
-    case "company":DB.aktif=el.dataset.k;save();WZ=null;go({v:ROUTE.v==="worker"||ROUTE.v==="new"?"workers":ROUTE.v});break;
+    case "company":setCo(el.dataset.k);WZ=null;go({v:ROUTE.v==="worker"||ROUTE.v==="new"?"workers":ROUTE.v});break;
     case "nav":UI.wlq="";if(el.dataset.v==="new"){newWizard();}WZ=el.dataset.v==="new"?WZ:null;go({v:el.dataset.v});break;
     case "new":newWizard();go({v:"new"});break;
     case "open":{const w=DB.isciler.find(x=>x.id===el.dataset.id);if(!w)break;
-      if(userCos(me()).includes(w.sirket))DB.aktif=w.sirket;
+      if(w.sirket!==curCo()&&userCos(me()).includes(w.sirket))setCo(w.sirket);
       closeModal();go({v:"worker",id:w.id});break;}
     case "mode":ROUTE.mode=el.dataset.m;render();break;
     case "stab":ROUTE.mode=null;ROUTE.tab=el.dataset.t;render();break;
@@ -159,12 +167,16 @@ document.addEventListener("click",e=>{
       {const dup=w.kimlik.tc&&DB.isciler.find(x=>x.sirket===hedef&&x.durum==="aktif"&&x.kimlik.tc===w.kimlik.tc);
         if(dup){toast(`${COMPANIES[hedef].ad} altında bu T.C. numarasıyla aktif bir kayıt zaten var; yeni kayıt açılmadı.`);break;}}
       ask("Yeni şirkette kayıt aç",`${fullName(w)} için ${COMPANIES[hedef].ad} altında yeni kayıt açılsın ve bu dosya “devredildi” olarak kapansın mı?`,"Kaydı aç",()=>{
+      const {w,p,s}=findByKey(el.dataset.k);if(!s||closedStatus(s))return;      /* pencere açıkken eşitlenmiş olabilir */
       stamp(s,"tamam",today(),"");p.kapandi=today();w.durum="devredildi";
       const nw=JSON.parse(JSON.stringify(w));nw.id=uid();nw.sirket=hedef;nw.durum="aktif";nw.olusturma=today();nw.kaydeden=me().ad;nw.kaydedenId=me().id;
       nw.is.baslama=p.cevaplar.tarih;nw.is.santiye="";nw.oncekiKayit=w.id;nw.kararlar.gerekce=`${COMPANIES[w.sirket].ad}’tan A9 devir protokolüyle geçti; kıdem devam eder. Şantiye bilgisi yeni şirkette seçilmelidir.`;
-      nw.surecler=[iseGirisSureci(nw)];DB.isciler.push(nw);
-      if(userCos(me()).includes(hedef))DB.aktif=hedef;
-      save();go({v:"worker",id:nw.id,mode:"info"});toast("Yeni şirkette kayıt açıldı.");});break;}
+      nw.surecler=[iseGirisSureci(nw)];
+      /* evrak ve taranmış belgeler dosyayla birlikte geçer */
+      {const ev=nw.surecler[0].adimlar.find(x=>x.eylem==="evrak");if(ev&&!evrakDurum(nw).bekleten.length){stamp(ev,"tamam");ev.oto=true;}}
+      DB.isciler.push(nw);
+      if(!userCos(me()).includes(hedef)){save();go({v:"workers"});toast(`${COMPANIES[hedef].ad} altında kayıt açıldı; devamını o şirketin sorumlusu yürütür.`);return;}
+      setCo(hedef);save();go({v:"worker",id:nw.id,mode:"info"});toast("Yeni şirkette kayıt açıldı.");});break;}
     case "opt":WZ.c[el.dataset.k]=el.dataset.v;if(el.dataset.k==="cekirdek"&&el.dataset.v==="evet")WZ.c.projeSirasi="";render();break;
     case "wteb":UI.wteb=true;render();{const t=$('[data-w="k.tebligat"]');if(t)t.focus();}break;
     case "wadim":UI.wadim=!UI.wadim;render();break;
@@ -264,7 +276,7 @@ document.addEventListener("input",e=>{
   if(g==="wlfilter"){UI.wlq=e.target.value;araUygula();}
 });
 document.addEventListener("keydown",e=>{
-  if(e.key==="Escape"){closeModal();if(ROUTE.tile){ROUTE.tile=null;UI.form=null;render();}if(UI.menu){UI.menu=null;render();}}
+  if(e.key==="Escape"){if($("#modalRoot").innerHTML){ASK=null;closeModal();return;}if(ROUTE.tile){ROUTE.tile=null;UI.form=null;render();}if(UI.menu){UI.menu=null;render();}}
   if(e.key==="Enter"&&/^w/.test(e.target.dataset.input||"")){const b=[...document.querySelectorAll(".wit,table.isci tr[data-n]")].find(x=>!x.classList.contains("hidden"));if(b)b.click();}
   if(e.key==="Enter"&&e.target.id==="askIn"){e.preventDefault();const y=$("[data-act=askyes]");if(y)y.click();return;}
   /* tıklanabilir tablo satırları ve kartlar klavyeyle de açılır */

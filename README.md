@@ -44,4 +44,6 @@ Tek dosyayı üretmek için:
 python3 src/build.py "dist/İşçi Takip.html"
 ```
 
+Değişiklikten sonra testler: `node test/sunucu-testi.js` (Playwright gerekir). Sunucuyu geçici klasörde açar, üç kullanıcıyla devir, geri alma, eşitleme, yetki ve hesapları dener.
+
 Yazı tipi (Libre Franklin) SIL Open Font License ile dağıtılır.

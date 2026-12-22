@@ -15,7 +15,10 @@ function logo(co,kind){const L=LOGOS[co];return L&&L[kind]?L[kind]:`<b>${COMPANI
 let ROUTE={v:"inbox"};
 let UI={menu:null,form:null};       /* açık menü; tarih/not formu açık adım */
 function go(r){ROUTE=r;UI.menu=null;UI.form=null;render();window.scrollTo(0,0);}
-function curCo(){const u=me();const cos=userCos(u);if(!cos.includes(DB.aktif))DB.aktif=cos[0];return DB.aktif;}
+/* seçili şirket kişinin kendi tarayıcısında tutulur; ortak kayıttan gelip başkasının ekranını değiştirmez */
+let AKTIF=null;try{AKTIF=localStorage.getItem("isciTakip.sirket");}catch(e){}
+function setCo(k){AKTIF=DB.aktif=k;UI.wsf={};UI.qf={st:"",ad:""};UI.wlq=UI.wq="";try{localStorage.setItem("isciTakip.sirket",k);}catch(e){}}
+function curCo(){const cos=userCos(me());return [AKTIF,DB.aktif].find(k=>cos.includes(k))||cos[0];}
 
 function render(){
   const app=$("#app");
@@ -42,7 +45,10 @@ function render(){
     case "users":body=viewUsers();break;
     case "settings":body=viewSettings();break;
   }
+  /* açık tarih ve not alanına yazılan, yeniden çizimde kalır */
+  const yazi=["fDate","fNote"].map(i=>{const e=document.getElementById(i);return e&&UI.form===app.dataset.form?[i,e.value]:null;}).filter(Boolean);
   app.innerHTML=topBar(co)+`<main class="m-${ROUTE.v}">${body}</main>`+adimPencere();
+  app.dataset.form=UI.form||"";yazi.forEach(([i,v])=>{const e=document.getElementById(i);if(e)e.value=v;});
   {const t=$(".tabs .on");if(t&&t.parentElement.scrollWidth>t.parentElement.clientWidth)t.parentElement.scrollLeft=t.offsetLeft-t.parentElement.offsetLeft-24;}
   bindWizard();if(ROUTE.v==="workers"&&UI.wlq)araUygula();
 }
@@ -171,7 +177,7 @@ function pencereBasi(w,s){
 function evrakCard(w,p,s){
   const L=evrakList(w), E=w.evrak||{}, D=evrakDurum(w), k=key(w,p,s), na=UI.evna===k, kapali=p.kapandi||closedStatus(s);
   const satir=e=>{const r=E[e.k], st=r&&r.d||"", n=SERVER?belgeler(w,{evrak:e.k}).length:0;
-    const sag=st==="na"?`<span>gerekmiyor</span><button class="lnk" data-act="evr" data-k="${k}" data-e="${e.k}">Geri al</button>`
+    const sag=st==="na"?`<span>gerekmiyor</span><button class="lnk" data-act="evrna" data-k="${k}" data-e="${e.k}">Geri al</button>`
       :na&&!st?`<button class="lnk" data-act="evrna" data-k="${k}" data-e="${e.k}">Gerekmiyor</button>`
       :e.k==="saglik"&&!st?"<span>muayeneyle gelir</span>"
       :SERVER?`<label class="lnk evup" title="Taranmış hâlini ekle">${ic("doc",15)}${n?n+" dosya":"Ekle"}<input type="file" class="hidden" accept="${BELGE_KABUL}" multiple data-upload data-wid="${w.id}" data-evrak="${e.k}"></label>`:"";
@@ -182,7 +188,7 @@ function evrakCard(w,p,s){
     <div class="s4-ust">${D.eksik.length?`${D.done} / ${D.req} belge geldi`:"Zorunlu belgelerin hepsi geldi"}</div>
     <div class="evlist">${zor.map(satir).join("")}${acik?ops.map(satir).join(""):""}</div>
     ${evDosya.length?`<div class="s4-y">${evDosya.map(b=>`<span>${ic("doc",14)}<a href="${belgeUrl(w,b)}" target="_blank" rel="noopener" title="${esc((EVRAK.find(e=>e.k===b.evrak)||{}).ad||"")}">${esc(b.ad)}</a><button class="lnk mute" data-act="bsil" data-wid="${w.id}" data-b="${b.id}">kaldır</button></span>`).join("")}</div>`:""}
-    <div class="more">${ops.length&&!acik?`<button class="lnk" data-act="evops" data-k="${k}">İsteğe bağlı ${ops.length} belge</button>`:""}${kapali?"":`<button class="lnk" data-act="evnaac" data-k="${k}">${na?"Tamam":"Gerekmeyen belge var"}</button>${D.bekleten.length?`<button class="lnk" data-act="evrakeksik" data-k="${k}">Eksik evrakla kapat</button>`:`<button class="btn p" data-act="done" data-k="${k}">${ic("check",16)} Tamamlandı</button>`}`}</div>
+    <div class="more">${ops.length&&!acik?`<button class="lnk" data-act="evops" data-k="${k}">İsteğe bağlı ${ops.length} belge</button>`:""}${kapali?(closedStatus(s)&&!s.oto&&s.kayit?`<button class="lnk" data-act="undo" data-k="${k}">Geri al</button>`:""):`<button class="lnk" data-act="evnaac" data-k="${k}">${na?"Tamam":"Gerekmeyen belge var"}</button>${D.bekleten.length?`<button class="lnk" data-act="evrakeksik" data-k="${k}">Eksik evrakla kapat</button>`:`<button class="btn p" data-act="done" data-k="${k}">${ic("check",16)} Tamamlandı</button>`}`}</div>
   </div>`;
 }
 function belgeBag(w,s){                         /* boş ve doldurulmuş belge bağlantıları */
@@ -211,7 +217,7 @@ function focusCard(w,p,s){
     <ul class="s4-l">${L.map((x,i)=>`<li class="${isr.includes(i)?"on":""}"><button class="bx" data-act="yapt" data-k="${k}" data-i="${i}" aria-pressed="${isr.includes(i)}" aria-label="Yapıldı olarak işaretle">${isr.includes(i)?ic("check",14):""}</button><span class="s4t">${x.t}${x.not?`<small>${x.not}</small>`:""}</span><span class="sg">${x.b?belgeBag(w,s):""}${x.d?ekleBag(w,s,/dekont/i.test(x.t)?"Dekont ekle":"Dosya ekle"):""}</span></li>`).join("")}</ul>
     ${s.eylem==="hesap"?hesapHtml(w,p):""}
     ${yukluListe(w,s)}
-    ${erken?`<div class="early">En erken <b>${gunAy(s.enGec)}</b> tarihinde yapılabilir.</div>`:form?`<div class="formrow">
+    ${erken?`<div class="early">En erken <b>${gunAy(s.enGec)}</b> tarihinde yapılabilir.</div>${s.opsiyonel?`<div class="s4-a"><button class="btn" data-act="na" data-k="${k}">Gerekmiyor</button></div>`:""}`:form?`<div class="formrow">
       <label class="fld"><span>Yapıldığı tarih</span><input class="inp mono" type="date" id="fDate" value="${today()}" max="${today()}"></label>
       <label class="fld"><span>Not <em>(isteğe bağlı)</em></span><input class="inp" id="fNote"></label>
       <div class="r"><button class="btn" data-act="formclose">Vazgeç</button><button class="btn p" data-act="doneform" data-k="${k}">Kaydet</button></div>
@@ -265,11 +271,14 @@ function viewInbox(){
 }
 
 /* ---------------- İşçiler ---------------- */
+const ISCI_SART={late:["Geciken işi olan",w=>w.durum==="aktif"&&lateSteps(w).length>0],evrak:["Eksik evrakı olan",w=>w.durum==="aktif"&&evrakDurum(w).eksik.length>0],bilgi:["Eksik bilgisi olan",w=>w.durum==="aktif"&&missingInfo(w).length>0]};
+/* ekrandaki süzgeç; indirilen liste de aynı süzgeçle çıkar */
+function isciSuz(w){const f=UI.wsf||{};return (!f.st||w.is.santiye===f.st)&&(!f.ek||ISCI_SART[f.ek][1](w));}
+function suzAdlari(){const f=UI.wsf||{};return [f.st?santiyeAdi(curCo(),f.st):"",f.ek?ISCI_SART[f.ek][0]:""].filter(Boolean);}
 function viewWorkers(){
   const co=curCo(), f=ROUTE.f||"aktif", sf=UI.wsf||{}, so=UI.wsort||{k:"ad",d:1};
   const all=DB.isciler.filter(w=>w.sirket===co), gone=all.filter(w=>w.durum!=="aktif").length, sts=DB.santiyeler[co]||[];
-  const sart={late:w=>lateSteps(w).length>0,evrak:w=>w.durum==="aktif"&&evrakDurum(w).eksik.length>0,bilgi:w=>w.durum==="aktif"&&missingInfo(w).length>0};
-  let L=all.filter(w=>(f==="all"||(f==="aktif")===(w.durum==="aktif"))&&(!sf.st||w.is.santiye===sf.st)&&(!sf.ek||sart[sf.ek](w))).map(w=>({w,h:headline(w),ad:fullName(w)}));
+  let L=all.filter(w=>(f==="all"||(f==="aktif")===(w.durum==="aktif"))&&isciSuz(w)).map(w=>({w,h:headline(w),ad:fullName(w)}));
   const sk={ad:x=>x.ad,santiye:x=>santiyeAdi(co,x.w.is.santiye),durum:x=>({late:"0",soon:"1","":"2",ok:"3",gone:"4"})[x.h.c]+x.h.t};
   if(!sk[so.k])so.k="ad";
   L.sort((a,b)=>so.d*String(sk[so.k](a)).localeCompare(String(sk[so.k](b)),"tr",{numeric:true})||a.ad.localeCompare(b.ad,"tr"));
@@ -438,9 +447,9 @@ function openUserEdit(id){
 }
 
 /* ---------------- Ayarlar ---------------- */
-/* İşK m.30: elli ve üzeri çalışanda yüzde üç; kontenjan aynı ildeki toplama göredir, burada şirket toplamı esas alınır */
+/* İşK m.30: elli ve üzeri çalışanda yüzde üç, yarım ve üstü kesir tama çıkar; kontenjan aynı ildeki toplama göredir, burada şirket toplamı esas alınır */
 function engelliDurum(){
-  const A=activeIn(curCo()), n=A.length, kont=n>=50?Math.round(n*0.03-1e-9):0, var_=A.filter(w=>w.is.engelli==="evet").length;
+  const A=activeIn(curCo()), n=A.length, kont=n>=50?Math.floor((n*3+50)/100):0, var_=A.filter(w=>w.is.engelli==="evet").length;
   return {n,kont,var:var_,eksik:Math.max(0,kont-var_)};
 }
 function tutarMetni(x){return `<b>${x.ad}:</b> ${x.son?`girilen son tutarın dönemi ${tr(x.son)} tarihinde ${x.gecti?"doldu":"doluyor"}.`:"tutar girilmemiş."} Yeni dönemin tutarını ekleyin.`;}
@@ -455,13 +464,13 @@ function viewSettings(){
       ${Object.keys(TUTAR).map(k=>`<h3 class="tuth">${TUTAR[k].ad}, aylık</h3><table class="t tut"><tbody>${tutarlar(k).reverse().map(x=>`<tr><td>${tr(x.bas)} – ${tr(donemSonu(k,x.bas))}</td><td><b>${money(x.tutar)} TL</b></td><td class="sagd">${ad?`<button class="lnk mute" data-act="tutsil" data-t="${k}" data-b="${x.bas}">Kaldır</button>`:""}</td></tr>`).join("")||`<tr><td>Girilmedi</td></tr>`}</tbody></table>`).join("")}
       ${ad?`<div class="tutf"><label class="fld"><span>Tutar</span><select class="inp" id="tT">${Object.keys(TUTAR).map(k=>`<option value="${k}">${TUTAR[k].ad}</option>`).join("")}</select></label><label class="fld"><span>Geçerlilik başlangıcı</span><input class="inp" type="date" id="tB"></label><label class="fld"><span>TL</span><input class="inp" id="tM" inputmode="decimal"></label><button class="btn p" data-act="tutekle">Ekle</button></div><p class="err" id="tE"></p>`:""}`,uy.length)}
   ${ad&&en.kont?bol("engelli","Engelli işçi sayısı",`${en.var} / ${en.kont} kişi`,()=>`<p>${COMPANIES[curCo()].ad} için ${en.n} çalışana göre en az ${en.kont} engelli işçi çalıştırılması gerekir; kayıtlarda ${en.var} kişi var. Yükümlülük aynı ildeki işyerlerinin toplamına göre hesaplanır (İşK m.30).</p>`,en.eksik):""}
-  ${bol("kls","Belge klasörü",esc(a.klasor),()=>`<label class="fld"><span>Formların bulunduğu klasör</span><input class="inp" id="sKls" value="${esc(a.klasor)}" ${ad?"":"disabled"}></label>${ad?`<button class="btn p" data-act="savesettings">Kaydet</button>`:""}`)}
+  ${SERVER?"":bol("kls","Belge klasörü",esc(a.klasor),()=>`<label class="fld"><span>Formların bulunduğu klasör</span><input class="inp" id="sKls" value="${esc(a.klasor)}" ${ad?"":"disabled"}></label>${ad?`<button class="btn p" data-act="savesettings">Kaydet</button>`:""}`)}
   ${bol("yer","Kayıtların yeri",SERVER?"Ofis sunucusu":SHARED.state==="ok"?"Ortak dosya":"Bu bilgisayar",()=>SERVER?`<p>Kayıtlar ofis sunucusunda tutulur. Son eşitleme ${SHARED.last}.</p>`
       :SHARED.state==="ok"?`<p>Kayıtlar ortak dosyada: <b>${esc(SHARED.name)}</b>. Son eşitleme ${SHARED.last}.</p><div class="btns"><button class="btn" data-act="sharedopen">Başka ortak dosya aç</button><button class="btn warn" data-act="golocal">Ortak dosyadan ayrıl</button></div>`
       :FS_OK?`<p>Birden çok kişi kullanacaksa kayıtları ortak klasördeki bir dosyada tutun.</p><div class="btns"><button class="btn p" data-act="sharedcreate">Ortak kayıt dosyası oluştur</button><button class="btn" data-act="sharedopen">Var olan ortak dosyayı aç</button></div>`
       :`<p>Ortak kayıt dosyası Chrome ve Edge tarayıcılarında kullanılabilir.</p>`)}
-  ${bol("yedek","Yedek",`${DB.isciler.length} işçi kaydı`,()=>`<p>${SERVER?"Sunucu her saat ve her gün kendiliğinden yedek alır. Haftada bir yedek dosyası indirip arşive koyun.":"Kayıtlar yalnız bu tarayıcıda durur. Haftada en az bir kez yedek dosyası indirin."}</p>
-      <div class="btns"><button class="btn" data-act="backup">Yedek dosyası indir</button>${ad?`${SERVER?`<button class="btn" data-act="srvbackups">Sunucudaki yedekler</button>`:""}<label class="btn" tabindex="0">Yedekten geri yükle<input type="file" accept=".json" class="hidden" data-restore></label><button class="btn warn" data-act="clearall">Bütün işçi kayıtlarını sil</button>`:""}</div>`)}
+  ${bol("yedek","Yedek",`${DB.isciler.length} işçi kaydı`,()=>`<p>${SERVER?`Sunucu her saat ve her gün kendiliğinden yedek alır. ${ad?"Haftada bir yedek dosyası indirip arşive koyun.":""}`:"Kayıtlar yalnız bu tarayıcıda durur. Haftada en az bir kez yedek dosyası indirin."}</p>
+      <div class="btns">${SERVER&&!ad?"":`<button class="btn" data-act="backup">Yedek dosyası indir</button>`}${ad?`${SERVER?`<button class="btn" data-act="srvbackups">Sunucudaki yedekler</button>`:""}<label class="btn" tabindex="0">Yedekten geri yükle<input type="file" accept=".json" class="hidden" data-restore></label><button class="btn warn" data-act="clearall">Bütün işçi kayıtlarını sil</button>`:""}</div>`)}
   </div>`;
 }
 
@@ -620,7 +629,7 @@ function startProc(){
 }
 const FINISH={
   /* yalnız kalıcı nakilde bağlı şantiye değişir; geçici görevlendirmede asıl şantiye kalır */
-  santiye:(w,p)=>{if(p.cevaplar&&p.cevaplar.yeni&&p.cevaplar.tur==="nakil")w.is.santiye=p.cevaplar.yeni;},
+  santiye:(w,p)=>{if(p.cevaplar&&p.cevaplar.yeni&&p.cevaplar.tur==="nakil"&&p.oncekiSantiye===undefined){p.oncekiSantiye=w.is.santiye||"";w.is.santiye=p.cevaplar.yeni;}},
   ayrilis:(w,p)=>{if(p.adimlar.filter(s=>!s.opsiyonel).every(closedStatus)&&w.durum==="aktif"){w.durum="ayrildi";w.ayrilis=p.cevaplar.tarih;
     /* açık kalan diğer süreçler kapanır; adımları kimsenin listesinde kalmaz */
     (w.surecler||[]).forEach(o=>{if(o!==p&&!o.kapandi){o.kapandi=today();o.ayrilislaKapandi=true;}});}}
@@ -646,7 +655,7 @@ function openEdit(){
     <div class="full">${f("iban","IBAN","text","mono")}</div><div class="full">${f("adres","Yerleşim yeri adresi")}</div>${f("tebligat","Tebligat adresi")}${f("acil","Acil durumda aranacak kişi")}</div>
     <p style="margin:18px 0 10px;font-weight:600">İş</p>
     <div class="grid2">
-      <label class="fld"><span>Görevi</span><select class="inp ${E.gorev?"warn":""}" data-ei="gorev"><option value="">Seçiniz</option>${GOREVLER.map(x=>`<option ${I.gorev===x.ad?"selected":""}>${x.ad}</option>`).join("")}${I.gorev&&!GOREVLER.some(x=>x.ad===I.gorev)?`<option selected>${esc(I.gorev)}</option>`:""}</select><div class="hintw">${E.gorev||""}</div></label>
+      <label class="fld"><span>Görevi</span><select class="inp ${E.gorev?"warn":""}" data-ei="gorev"><option value="">Seçiniz</option>${GOREVLER.map(x=>`<option ${I.gorev===x.ad?"selected":""}>${x.ad}</option>`).join("")}${I.gorev&&!GOREVLER.some(x=>x.ad===I.gorev)?`<option selected>${esc(I.gorev)}</option>`:""}</select><input class="inp${I.gorev==="Diğer"?"":" hidden"}" style="margin-top:8px" id="edDiger" placeholder="Görevin adı" aria-label="Görevin adı"><div class="hintw">${E.gorev||E.gorevDiger||""}</div></label>
       <label class="fld"><span>Şantiye</span><select class="inp ${E.santiye?"warn":""}" data-ei="santiye"><option value="">Seçiniz</option>${sts.map(s=>`<option value="${s.id}" ${I.santiye===s.id?"selected":""}>${esc(s.ad)}</option>`).join("")}</select><div class="hintw">${E.santiye||""}</div></label>
       ${g("baslama","İlk çalışma günü","date")}
       <label class="fld"><span>Sözleşme türü ${sozDone?"<em>(sözleşme imzalandı, değiştirilemez)</em>":""}</span><select class="inp" data-ek="sozlesme" ${sozDone?"disabled":""}><option value="A1" ${C.sozlesme==="A1"?"selected":""}>Belirsiz süreli</option><option value="A2" ${C.sozlesme==="A2"?"selected":""}>Proje iş sözleşmesi</option></select></label>
@@ -656,13 +665,20 @@ function openEdit(){
     </div>
     `,
     `<button class="btn" data-act="closemodal">Vazgeç</button><button class="btn p" data-act="saveedit">Kaydet</button>`);
+  ED={};document.querySelectorAll("[data-ed],[data-ei]").forEach(el=>ED[el.dataset.ed?"k."+el.dataset.ed:"i."+el.dataset.ei]=el.value);
+  $("[data-ei=gorev]").addEventListener("change",e=>{const d=$("#edDiger");d.classList.toggle("hidden",e.target.value!=="Diğer");if(e.target.value==="Diğer")d.focus();});
 }
+/* pencere açıldığındaki değerler: yalnız değiştirilen alan yazılır, o sırada başkasının düzelttiği alan ezilmez */
+let ED={};
 function saveEdit(){
   const w=curWorker(),n={},ni={};
-  document.querySelectorAll("[data-ed]").forEach(el=>n[el.dataset.ed]=el.value.trim());
-  document.querySelectorAll("[data-ei]").forEach(el=>ni[el.dataset.ei]=el.value.trim());
-  n.iban=(n.iban||"").replace(/\s+/g,"").toUpperCase();ni.ucret=parseTL(ni.ucret)||(ni.ucret||"");
-  Object.assign(w.kimlik,n);Object.assign(w.is,ni,{gorevSecim:ni.gorev});
+  document.querySelectorAll("[data-ed]").forEach(el=>{if(el.value!==ED["k."+el.dataset.ed])n[el.dataset.ed]=el.value.trim();});
+  document.querySelectorAll("[data-ei]").forEach(el=>{if(el.value!==ED["i."+el.dataset.ei])ni[el.dataset.ei]=el.value.trim();});
+  if(n.iban!==undefined)n.iban=n.iban.replace(/\s+/g,"").toUpperCase();
+  if(ni.ucret!==undefined)ni.ucret=parseTL(ni.ucret)||ni.ucret;
+  if(ni.gorev!==undefined)ni.gorevSecim=ni.gorev;
+  {const d=$("#edDiger").value.trim();if($("[data-ei=gorev]").value==="Diğer"&&d){ni.gorev=d;ni.gorevSecim="Diğer";ni.gorevDiger=d;}}
+  Object.assign(w.kimlik,n);Object.assign(w.is,ni);
   const sz=$("[data-ek=sozlesme]");
   if(sz&&!sz.disabled&&sz.value!==w.kararlar.sozlesme){w.kararlar.sozlesme=sz.value;w.kararlar.gerekce=(w.kararlar.gerekce||"")+` Sözleşme türü sonradan ${sz.value} olarak değiştirildi.`;}
   syncGiris(w);save();closeModal();render();
@@ -680,7 +696,7 @@ function printWorker(){
     <div class="p-unvan">${co.unvan}, VKN ${co.vkn||"—"}</div>
     <div class="p-kv">${kv("Adı soyadı",fullName(w))}${kv("T.C. kimlik no",w.kimlik.tc,1)}${kv("Doğum yeri ve tarihi",(w.kimlik.dogumYeri||"")+(w.kimlik.dogumTarihi?", "+tr(w.kimlik.dogumTarihi):""))}${kv("Telefon",w.kimlik.telefon,1)}
     ${kv("Yerleşim yeri",w.kimlik.adres)}${kv("Acil durumda",w.kimlik.acil)}${kv("Görev",w.is.gorev)}${kv("Şantiye",santiyeAdi(w.sirket,w.is.santiye)+(s&&s.sgk?", SGK "+s.sgk:""))}
-    ${kv("Sözleşme",w.kararlar.sozlesme+" "+DOCS[w.kararlar.sozlesme])}${kv("İlk çalışma günü",tr(w.is.baslama),1)}${kv("Brüt ücret",money(w.is.ucret)+" TL, "+(w.is.ucretTuru==="aylik"?"aylık":"günlük"))}${kv("IBAN",fmtIban(w.kimlik.iban),1)}</div>
+    ${kv("Sözleşme",w.kararlar.sozlesme+" "+DOCS[w.kararlar.sozlesme])}${kv("İlk çalışma günü",tr(w.is.baslama),1)}${kv("Brüt ücret",Number(w.is.ucret)?money(w.is.ucret)+" TL, "+(w.is.ucretTuru==="aylik"?"aylık":"günlük"):"")}${kv("IBAN",fmtIban(w.kimlik.iban),1)}</div>
     <div class="p-sec">Belge ve işlem kaydı</div>
     <table class="p"><thead><tr><th>Belge</th><th>Adım</th><th>Sorumlu</th><th>Tarih</th><th>İşleyen</th></tr></thead><tbody>${rows}</tbody></table>
     <div class="p-imza"><div>Özlük sorumlusu, ad soyad, imza</div><div>Şantiye şefi, ad soyad, imza</div></div>

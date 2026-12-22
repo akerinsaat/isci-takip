@@ -19,8 +19,9 @@ async function belgeYukle(inp){
       if(r.status===401){toLogin();return;}
       const j=await r.json().catch(()=>({}));
       if(!r.ok){toast(j.hata||"Belge yüklenemedi.");continue;}
-      const u=me();
-      (w.belgeler=w.belgeler||[]).push({id:j.id,ad:j.ad,boyut:j.boyut,adim:inp.dataset.adim||null,evrak:inp.dataset.evrak||null,
+      /* yükleme sürerken kayıtlar eşitlenmiş olabilir; işçi yeniden bulunur */
+      const u=me(), y=DB.isciler.find(x=>x.id===w.id);if(!y){toast("İşçi kaydı bulunamadı.");return;}
+      (y.belgeler=y.belgeler||[]).push({id:j.id,ad:j.ad,boyut:j.boyut,adim:inp.dataset.adim||null,evrak:inp.dataset.evrak||null,
         tarih:today(),kisi:u?u.ad:"",kisiId:u?u.id:"",kayit:new Date(nowMs()).toISOString()});
       save();render();toast(`${j.ad} eklendi.`);
     }catch(e){toast("Sunucuya ulaşılamadı; belge yüklenemedi.");}
@@ -28,7 +29,7 @@ async function belgeYukle(inp){
 }
 function belgeKaldir(wid,bid){
   const w=DB.isciler.find(x=>x.id===wid),b=w&&(w.belgeler||[]).find(x=>x.id===bid);if(!b)return;
-  ask("Belgeyi kaldır",`${b.ad} bu kayıttan kaldırılsın mı? Dosya sunucuda saklanmaya devam eder; işlem günlüğe yazılır.`,"Kaldır",()=>{const u=me();b.kaldirildi={tarih:today(),kisi:u?u.ad:""};save();render();toast("Belge kaldırıldı.");},{danger:true});
+  ask("Belgeyi kaldır",`${b.ad} bu kayıttan kaldırılsın mı? Dosya sunucuda saklanmaya devam eder; işlem günlüğe yazılır.`,"Kaldır",()=>{const y=DB.isciler.find(x=>x.id===wid),b=y&&(y.belgeler||[]).find(x=>x.id===bid);if(!b)return;const u=me();b.kaldirildi={tarih:today(),kisi:u?u.ad:""};save();render();toast("Belge kaldırıldı.");},{danger:true});
 }
 
 /* ---------- işçinin bütün dosyası ---------- */
