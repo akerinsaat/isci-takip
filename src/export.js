@@ -90,17 +90,17 @@ function pdfTable(t,name,landscape){
 const coShort=k=>COMPANIES[k].ad.replace(" İnşaat","");
 function tblWorkers(){
   const co=curCo(), f=ROUTE.f||"aktif";
-  const list=DB.isciler.filter(w=>w.sirket===co&&(f==="all"||(f==="aktif"?w.durum==="aktif":w.durum!=="aktif"))).sort((a,b)=>fullName(a).localeCompare(fullName(b),"tr"));
-  return {sheet:"Personel",title:`Personel listesi, ${COMPANIES[co].ad}`,sub:f==="aktif"?"Çalışanlar":f==="gone"?"Ayrılanlar":"Tümü",
+  const list=DB.isciler.filter(w=>w.sirket===co&&(f==="all"||(f==="aktif"?w.durum==="aktif":w.durum!=="aktif"))&&isciSuz(w)).sort((a,b)=>fullName(a).localeCompare(fullName(b),"tr"));
+  return {sheet:"Personel",title:`Personel listesi, ${COMPANIES[co].ad}`,sub:[f==="aktif"?"Çalışanlar":f==="gone"?"Ayrılanlar":"Tümü",...suzAdlari()].join(", "),
     cols:[{h:"Adı soyadı",w:24,pw:"34mm"},{h:"T.C. kimlik no",w:15,m:1,mask:1},{h:"Görev",w:18},{h:"Şantiye",w:20},{h:"Sözleşme",w:10,m:1},{h:"İlk çalışma",w:12,m:1},{h:"Telefon",w:15,m:1,nw:1,pw:"27mm"},{h:"Durum",w:26},{h:"İşe giriş",w:11,m:1},{h:"Eksik evrak",w:30}],
     rows:list.map(w=>{const g=(w.surecler||[]).find(p=>p.tur==="giris"),pr=g?procProgress(g):{d:0,t:0},D=evrakDurum(w),h=headline(w);
       return [fullName(w),w.kimlik.tc||"",w.is.gorev||"",santiyeAdi(co,w.is.santiye),w.kararlar.sozlesme||"",tr(w.is.baslama)||"",w.kimlik.telefon||"",h.t+(h.s?", "+h.s:""),pr.t?`${pr.d}/${pr.t}`:"",D.eksik.map(e=>e.ad).join(", ")];})};
 }
 function tblEvrak(){
   const co=curCo(), rows=[];
-  DB.isciler.filter(w=>w.sirket===co&&w.durum==="aktif").sort((a,b)=>fullName(a).localeCompare(fullName(b),"tr")).forEach(w=>{
+  DB.isciler.filter(w=>w.sirket===co&&w.durum==="aktif"&&(!(UI.wsf||{}).st||w.is.santiye===UI.wsf.st)).sort((a,b)=>fullName(a).localeCompare(fullName(b),"tr")).forEach(w=>{
     evrakDurum(w).eksik.forEach(e=>rows.push([fullName(w),santiyeAdi(co,w.is.santiye),e.ad,w.kimlik.telefon||""]));});
-  return {sheet:"Eksik evrak",title:`Eksik evrak listesi, ${COMPANIES[co].ad}`,sub:"Çalışanlardan istenecek belgeler",empty:"Eksik evrak yok.",
+  return {sheet:"Eksik evrak",title:`Eksik evrak listesi, ${COMPANIES[co].ad}`,sub:["Çalışanlardan istenecek belgeler",(UI.wsf||{}).st?santiyeAdi(co,UI.wsf.st):""].filter(Boolean).join(", "),empty:"Eksik evrak yok.",
     cols:[{h:"Adı soyadı",w:24,pw:"45mm"},{h:"Şantiye",w:22,pw:"40mm"},{h:"Eksik belge",w:36},{h:"Telefon",w:15,m:1,nw:1,pw:"30mm"}],rows};
 }
 function tblDue(){
@@ -112,7 +112,7 @@ function tblDue(){
     rows:rows.map(({w,p,s})=>[tr(s.son),rel(s.son),fullName(w),s.kod||"",s.baslik,ROLES[stepOwner(s)]||"",s.sonNot||""])};
 }
 function tblQueue(){
-  const u=me(), q=myQueue();
+  const u=me(), q=qFiltered();
   return {sheet:"İşlerim",title:`Bekleyen işler, ${u.ad}`,sub:COMPANIES[curCo()].ad,empty:"Bekleyen iş yok.",
     cols:[{h:"İşçi",w:24,pw:"38mm"},{h:"Belge",w:8,m:1,pw:"12mm"},{h:"Yapılacak iş",w:42},{h:"İşlem",w:24},{h:"Sorumlu",w:16},{h:"Son gün",w:11,m:1,pw:"20mm"}],
     rows:q.map(x=>{const w=x.w||x.worker, p=x.p||x.proc, s=x.s||x.step;return [fullName(w),s.kod||"",s.baslik,p.baslik,ROLES[stepOwner(s)]||"",s.son?tr(s.son):""];})};

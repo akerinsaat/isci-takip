@@ -25,7 +25,7 @@ Kayıtlar bu klasördeki "veri" klasöründe tutulur:
     veri/oturumlar.json       açık oturumlar (yeniden başlatmada düşmesin diye)
 Hiçbir veri bu bilgisayarın dışına gönderilmez.
 """
-import argparse, copy, io, re, zipfile, datetime, getpass, hashlib, hmac, http.server, json, os, secrets, socket, socketserver, sys, threading, time, urllib.parse
+import argparse, copy, io, re, unicodedata, zipfile, datetime, getpass, hashlib, hmac, http.server, json, os, secrets, socket, socketserver, sys, threading, time, urllib.parse
 
 KOK = os.path.dirname(os.path.abspath(__file__))
 VERI = os.path.join(KOK, "veri")
@@ -151,18 +151,22 @@ def kayitlari_yukle():
         veri["rev"] = int(veri.get("rev") or 0) + 1
         print("Kayıt dosyası sunucu kapalıyken değiştirilmiş (yedekten dönüş). Açık tarayıcılar bu kaydı alacak.")
         metin = json.dumps(veri, ensure_ascii=False)
-        kayit_yaz(metin, veri, yedekle=False)
+        kayit_yaz(metin, veri, yedek=False)
         return
     CUR.update(metin=metin, veri=veri, rev=int(veri.get("rev") or 0))
 
 
-def yedekle():
+def yedekle(ek=""):
+    """Günlük ve saatlik yedek. ek verilirse (geri yükleme, toplu silme) o anki hâl ayrıca saklanır."""
     if not os.path.exists(KAYIT):
         return
     an = simdi()
     gun = os.path.join(YEDEK, "kayitlar-%s.json" % an.strftime("%Y-%m-%d"))
     saat = os.path.join(SAATLIK, "kayitlar-%s.json" % an.strftime("%Y-%m-%d-%H"))
-    for hedef, klasor, adet in ((gun, YEDEK, 90), (saat, SAATLIK, 24 * 7)):
+    hedefler = [(gun, YEDEK, 90), (saat, SAATLIK, 24 * 7)]
+    if ek:
+        hedefler.append((os.path.join(SAATLIK, "kayitlar-%s-%s.json" % (an.strftime("%Y-%m-%d-%H-%M-%S"), ek)), SAATLIK, 24 * 7))
+    for hedef, klasor, adet in hedefler:
         if os.path.exists(hedef):
             continue
         os.makedirs(klasor, exist_ok=True)
@@ -176,17 +180,15 @@ def yedekle():
                 pass
 
 
-def kayit_yaz(metin, veri, yedekle_once=True, yedekle=True):
-    if yedekle and yedekle_once:
-        yedekle_fn()
+def kayit_yaz(metin, veri, yedek=True, ek=""):
+    if yedek:
+        yedekle(ek)
     atomik_yaz(KAYIT, metin)
     CUR.update(metin=metin, veri=veri, rev=int(veri.get("rev") or 0))
-    a = ayar_oku()
-    a["son_imza"] = hashlib.sha256(metin.encode("utf-8")).hexdigest()
-    ayar_yaz(a)
-
-
-yedekle_fn = yedekle
+    with OKILIT:                    # aynı anda belirlenen bir şifre ezilmesin
+        a = ayar_oku()
+        a["son_imza"] = hashlib.sha256(metin.encode("utf-8")).hexdigest()
+        ayar_yaz(a)
 
 
 def bos_kayit():
@@ -250,7 +252,11 @@ def denetle(eski, yeni, u):
     if not yonetici:
         gizli = [w for w in eski.get("isciler") or [] if w.get("sirket") not in izin]
         gid = {w.get("id") for w in gizli}
-        yeni["isciler"] = [w for w in yeni.get("isciler") or [] if w.get("sirket") in izin and w.get("id") not in gid] + gizli
+        devreden = {w.get("id") for w in yeni.get("isciler") or [] if w.get("sirket") in izin and w.get("durum") == "devredildi"}
+        eid = {w.get("id") for w in eski.get("isciler") or []}
+        # grup içi devirde yeni şirkette açılan kayıt, kişi o şirketi görmese de alınır
+        devirle = lambda w: w.get("id") not in eid and w.get("oncekiKayit") in devreden
+        yeni["isciler"] = [w for w in yeni.get("isciler") or [] if w.get("id") not in gid and (w.get("sirket") in izin or devirle(w))] + gizli
         st = yeni.setdefault("santiyeler", {})
         for k in SIRKETLER:
             if k not in izin:
@@ -272,8 +278,21 @@ def denetle(eski, yeni, u):
     eski_silinen = set(eski.get("silinen") or [])
     yeni_silinen = list(dict.fromkeys(yeni.get("silinen") or []))
 
+    # kullanıcı kaydı silme yalnız yöneticide
+    if not yonetici:
+        kid = {k.get("id") for k in eski.get("kullanicilar") or []}
+        yeni_silinen = [i for i in yeni_silinen if i in eski_silinen or i not in kid]
+
+    # devri geri alma: yeni şirkette açılan ve hiç işlem görmemiş kayıt, devri geri alan kişi yönetici olmasa da kalkar
+    def devir_iptali(i):
+        w = eski_isciler[i]
+        o = yeni_isciler.get(w.get("oncekiKayit"))
+        eo = eski_isciler.get(w.get("oncekiKayit"))
+        islem = any(s.get("durum") in ("tamam", "na") and s.get("eylem") != "evrak" and s.get("baslik") != "Sözleşme türü kararı" for s in adimlar(w))
+        return bool(o and eo and not islem and eo.get("durum") == "devredildi" and o.get("durum") == "aktif" and o.get("sirket") in izin)
+
     # işçi silme: yalnız yönetici; tek seferde sınırlı
-    silinen_isci = [i for i in yeni_silinen if i not in eski_silinen and i in eski_isciler]
+    silinen_isci = [i for i in yeni_silinen if i not in eski_silinen and i in eski_isciler and not devir_iptali(i)]
     if silinen_isci and (not yonetici or len(silinen_isci) > TOPLU_SILME_SINIRI):
         for i in silinen_isci:
             yeni_silinen.remove(i)
@@ -297,6 +316,10 @@ def denetle(eski, yeni, u):
                     o = eskiler.get(s.get("id"))
                     imza = lambda x: (x.get("kayit"), x.get("durum"), x.get("kisiId"))
                     kendi_karari = not s.get("kayit") and s.get("kisiId") == w.get("kaydedenId")
+                    # son evrakla kendiliğinden kapanan adım, o evrakı alan kişinin damgasını taşır
+                    if s.get("eylem") == "evrak" and s.get("oto") and any(
+                            e and e.get("kayit") == s.get("kayit") and e.get("kisiId") == s.get("kisiId") for e in (w.get("evrak") or {}).values()):
+                        kendi_karari = True
                     if s.get("durum") in ("tamam", "na") and (not o or imza(o) != imza(s)) and s.get("kisiId") != uid and not kendi_karari:
                         if o:
                             p["adimlar"][j] = o
@@ -304,7 +327,8 @@ def denetle(eski, yeni, u):
                             s["durum"] = None
                         duzelt += 1
                         notlar.append("başkası adına işaret reddedildi: %s" % s.get("baslik"))
-            ee = (ew or {}).get("evrak") or {}
+            # devirle açılan kayıtta evrak önceki şirketteki dosyadan gelir
+            ee = (ew or eski_isciler.get(w.get("oncekiKayit")) or {}).get("evrak") or {}
             for k, v in list((w.get("evrak") or {}).items()):
                 o = ee.get(k)
                 if v and v.get("d") and (not o or o.get("kayit") != v.get("kayit")) and v.get("kisiId") != uid:
@@ -318,14 +342,17 @@ def denetle(eski, yeni, u):
 
 def degisiklik_ozeti(eski, yeni):
     e = {w.get("id"): w for w in eski.get("isciler") or []}
-    parcalar, iban = [], []
+    parcalar, iban, adlar = [], [], []
+    isim = lambda w: ("%s %s" % ((w.get("kimlik") or {}).get("ad", ""), (w.get("kimlik") or {}).get("soyad", ""))).strip() or "adsız kayıt"
     yeni_kayit = guncellenen = 0
     for w in yeni.get("isciler") or []:
         o = e.get(w.get("id"))
         if not o:
             yeni_kayit += 1
+            adlar.append(isim(w))
         elif temiz(o) != temiz(w):
             guncellenen += 1
+            adlar.append(isim(w))
             if (o.get("kimlik") or {}).get("iban") != (w.get("kimlik") or {}).get("iban"):
                 k = w.get("kimlik") or {}
                 iban.append("%s %s" % (k.get("ad", ""), k.get("soyad", "")))
@@ -336,6 +363,8 @@ def degisiklik_ozeti(eski, yeni):
         parcalar.append("%d işçi kaydı güncellendi" % guncellenen)
     if sil:
         parcalar.append("%d kayıt silindi" % sil)
+    if adlar:
+        parcalar.append(", ".join(adlar[:5]) + (" ve %d kişi daha" % (len(adlar) - 5) if len(adlar) > 5 else ""))
     if iban:
         parcalar.append("IBAN değişti: " + ", ".join(iban))
     if temiz(eski.get("kullanicilar")) != temiz(yeni.get("kullanicilar")):
@@ -616,21 +645,26 @@ class Isleyici(http.server.BaseHTTPRequestHandler):
             return w
         return None
 
-    def belge_yolu(self, isci, fid):
-        if not re.fullmatch(r"[a-f0-9]{16}", fid or ""):
+    def belge_yolu(self, w, fid):
+        """Belgenin diskteki yeri. Grup içi devirle açılan kayıtta belge önceki kaydın klasöründe durur."""
+        if not re.fullmatch(r"[a-f0-9]{16}", str(fid or "")):
             return None
-        klasor = os.path.join(BELGELER, isci)
-        if not os.path.isdir(klasor):
-            return None
-        for ad in os.listdir(klasor):
-            if ad.startswith(fid + "__"):
-                return os.path.join(klasor, ad)
+        isciler = {x.get("id"): x for x in (CUR["veri"] or {}).get("isciler") or []}
+        gorulen = set()
+        while w and w.get("id") not in gorulen and re.fullmatch(r"[A-Za-z0-9_-]{1,64}", w.get("id") or ""):
+            gorulen.add(w["id"])
+            klasor = os.path.join(BELGELER, w["id"])
+            for ad in (os.listdir(klasor) if os.path.isdir(klasor) else []):
+                if ad.startswith(fid + "__"):
+                    return os.path.join(klasor, ad)
+            w = isciler.get(w.get("oncekiKayit"))
         return None
 
     def belge_yukle(self, uid, q):
         isci = (q.get("isci") or [""])[0]
         ad = os.path.basename((q.get("ad") or ["belge"])[0]).strip() or "belge"
-        ad = re.sub(r'[\\/:*?"<>|\x00-\x1f]', "_", ad)[:120]
+        ad = re.sub(r'[\\/:*?"<>|\x00-\x1f]', "_", unicodedata.normalize("NFC", ad))
+        ad = os.path.splitext(ad)[0][:90].rstrip() + os.path.splitext(ad)[1][:10]      # uzun adda uzantı korunur
         w = self.isci_gorur(uid, isci)
         if not w:
             return self.json(404, {"hata": "İşçi kaydı bulunamadı."})
@@ -661,9 +695,10 @@ class Isleyici(http.server.BaseHTTPRequestHandler):
         return self.json(200, {"id": fid, "ad": ad, "boyut": len(veri)})
 
     def belge_ver(self, uid, isci, fid):
-        if not self.isci_gorur(uid, isci):
+        w = self.isci_gorur(uid, isci)
+        if not w:
             return self.json(404, {"hata": "Bulunamadı"})
-        p = self.belge_yolu(isci, fid)
+        p = self.belge_yolu(w, fid)
         if not p:
             return self.json(404, {"hata": "Belge bulunamadı."})
         with open(p, "rb") as f:
@@ -689,7 +724,7 @@ class Isleyici(http.server.BaseHTTPRequestHandler):
                 if y:
                     z.writestr(kok + "/" + y, str(e.get("icerik") or "").encode("utf-8"))
             for d in govde.get("dosyalar") or []:
-                y, p = guvenli(d.get("yol")), self.belge_yolu(isci, d.get("id"))
+                y, p = guvenli(d.get("yol")), self.belge_yolu(w, d.get("id"))
                 if y and p:
                     z.write(p, kok + "/" + y)
         u = kullanici(CUR["veri"], uid)
@@ -710,7 +745,7 @@ class Isleyici(http.server.BaseHTTPRequestHandler):
             return self.json(400, {"hata": "Geçersiz belge."})
         kok = os.path.join(BELGE_KLASORU, "Şablonlar", klasor)
         adlar = sorted(f for f in (os.listdir(kok) if os.path.isdir(kok) else [])
-                       if f.startswith("%s %s " % (klasor, kod)) and f.endswith(".docx"))
+                       if unicodedata.normalize("NFC", f).startswith("%s %s " % (klasor, kod)) and f.endswith(".docx"))
         if not adlar:
             return self.json(404, {"hata": "Bu belgenin doldurma şablonu yok. Şablonlar 'İşçi Belge Seti/Şablonlar' klasörüne konmalı."})
         alanlar = govde.get("alanlar") or {}
@@ -843,13 +878,13 @@ class Isleyici(http.server.BaseHTTPRequestHandler):
             return
         return self.json(200, {"tamam": True})
 
-    def yeni_donem(self, veri, uid, not_):
+    def yeni_donem(self, veri, uid, not_, ek):
         with VKILIT:
             veri["donem"] = secrets.token_hex(6)
             veri["rev"] = CUR["rev"] + 1
             veri.setdefault("silinen", [])
             try:
-                kayit_yaz(json.dumps(veri, ensure_ascii=False), veri)
+                kayit_yaz(json.dumps(veri, ensure_ascii=False), veri, ek=ek)
             except OSError as e:
                 return self.json(507, {"hata": "Diske yazılamadı: %s" % e.strerror})
         gunluk((kullanici(veri, uid) or kullanici(CUR["veri"], uid) or {}).get("ad", ""), self.client_address[0], not_)
@@ -880,7 +915,7 @@ class Isleyici(http.server.BaseHTTPRequestHandler):
             return self.json(400, {"hata": "Bu dosya bir İşçi Takip yedeği değil."})
         if uid and not kullanici(veri, uid):
             return self.json(400, {"hata": "Yedekte sizin kullanıcı kaydınız yok; bu yedeğe dönülürse kimse yönetici olarak giremeyebilir."})
-        return self.yeni_donem(veri, uid, not_)
+        return self.yeni_donem(veri, uid, not_, "geri-yukleme-oncesi")
 
     def sifirla(self, uid, g):
         if not self.yonetici(uid):
@@ -891,7 +926,7 @@ class Isleyici(http.server.BaseHTTPRequestHandler):
         eski = CUR["veri"] or {}
         veri["kullanicilar"] = eski.get("kullanicilar") or []
         veri["ayar"] = eski.get("ayar") or veri["ayar"]
-        return self.yeni_donem(veri, uid, "bütün işçi kayıtlarını sildi (kullanıcılar korundu)")
+        return self.yeni_donem(veri, uid, "bütün işçi kayıtlarını sildi (kullanıcılar korundu)", "silme-oncesi")
 
     # --- PUT
     def do_PUT(self):
@@ -945,7 +980,14 @@ class Isleyici(http.server.BaseHTTPRequestHandler):
 
 class Sunucu(socketserver.ThreadingMixIn, http.server.HTTPServer):
     daemon_threads = True
-    allow_reuse_address = True
+    # Windows'ta bu seçenek aynı kapıda ikinci bir sunucunun açılmasına izin verir; iki sunucu birbirinin kaydını ezer
+    allow_reuse_address = os.name != "nt"
+    allow_reuse_port = False
+
+    def server_bind(self):
+        if os.name == "nt":
+            self.socket.setsockopt(socket.SOL_SOCKET, socket.SO_EXCLUSIVEADDRUSE, 1)
+        super().server_bind()
 
 
 def yerel_adresler():
@@ -973,11 +1015,16 @@ def main():
     os.makedirs(VERI, exist_ok=True)
     if a.sifre or not ayar_oku().get("ozet"):
         sifre_belirle()
+    try:
+        srv = Sunucu(("0.0.0.0", a.kapi), Isleyici)      # kayıtlara dokunmadan önce kapı alınır
+    except OSError:
+        print("Sunucu açılamadı: %d numaralı kapı kullanımda. İşçi Takip sunucusu büyük olasılıkla zaten açık;" % a.kapi)
+        print("önce açık olan sunucu penceresini kullanın. Başka bir program kullanıyorsa: python sunucu.py --kapi 9000")
+        sys.exit(1)
     kayitlari_yukle()
     oturumlari_yukle()
     if uygulama_html("") is None:
         print("UYARI: 'İşçi Takip.html' bu klasörde bulunamadı.")
-    srv = Sunucu(("0.0.0.0", a.kapi), Isleyici)
     print("İşçi Takip sunucusu çalışıyor. Kapatmak için bu pencereyi kapatın.\n")
     print("  Bu bilgisayardan:     http://localhost:%d" % a.kapi)
     for ip in yerel_adresler():

@@ -16,7 +16,7 @@ Uygulama ofisteki bir bilgisayarda çalışır. Aynı ağdaki herkes (özlük, m
 5. Windows güvenlik duvarı izin isterse "Özel ağlar" için izin verin.
 6. Adresi ilk kez açan yönetici ofis şifresiyle girer, kullanıcıları (ad, görev, şirketler) tanımlar ve kendi kişisel şifresini belirler.
 
-Pencere açık kaldığı sürece uygulama çalışır. Bilgisayar yeniden başlarsa dosyaya yeniden çift tıklamak yeterlidir. Otomatik başlaması için kısayolunu Windows'un Başlangıç klasörüne koyun.
+Pencere açık kaldığı sürece uygulama çalışır. Bilgisayar yeniden başlarsa dosyaya yeniden çift tıklamak yeterlidir. Sunucu zaten açıkken ikinci kez başlatılırsa ikinci pencere uyarı verip kapanır. Otomatik başlaması için kısayolunu Windows'un Başlangıç klasörüne koyun.
 
 ## Giriş ve kişisel şifreler
 
@@ -36,7 +36,7 @@ Pencere açık kaldığı sürece uygulama çalışır. Bilgisayar yeniden başl
 ## Kayıtlar ve yedek
 
 - Bütün kayıtlar bu klasördeki `veri/kayitlar.json` dosyasındadır.
-- Sunucu her değişiklikten önce yedek alır: günde bir yedek `veri/yedek/` klasöründe 90 gün, saatlik yedek `veri/yedek/saatlik/` klasöründe 7 gün saklanır.
+- Sunucu her değişiklikten önce yedek alır: günde bir yedek `veri/yedek/` klasöründe 90 gün, saatlik yedek `veri/yedek/saatlik/` klasöründe 7 gün saklanır. Yedekten geri dönmeden ve bütün kayıtları silmeden hemen önceki hâl de saatlik klasöre ayrıca yazılır.
 - Kimin ne zaman girdiği, hangi işçide neyi değiştirdiği ve geri çevrilen değişiklikler `veri/islem-gunlugu.txt` dosyasına yazılır.
 - `veri` klasörünü haftada bir harici bir diske ya da şirketin yedek alanına kopyalayın.
 - Hiçbir veri bu bilgisayarın dışına gönderilmez.

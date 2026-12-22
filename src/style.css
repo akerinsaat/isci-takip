@@ -397,6 +397,7 @@ dl.sum dt,dl.sum dd{margin:0;padding:9px 0;border-bottom:1px solid var(--line)}d
   nav.ana button{flex:1;flex-direction:column;gap:2px;font-size:12.5px;padding:6px 2px;border-radius:8px;position:relative;align-items:center}
   nav.ana button svg{display:block}
   nav.ana .b{position:absolute;top:3px;left:calc(50% + 12px);font-size:12px}
+  .toast{left:16px;right:16px;bottom:calc(76px + env(safe-area-inset-bottom));transform:none;max-width:none;justify-content:space-between}
   main{padding:12px 10px 92px}
   .sayfa,.klasor{padding:18px 16px 24px}.klasor{min-height:0}
   h1{font-size:23px}
