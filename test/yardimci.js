@@ -6,7 +6,7 @@ exports.sunucu=async(port)=>{const d=fs.mkdtempSync(path.join(os.tmpdir(),'srv')
  const c=require('crypto'),tuz='ab'.repeat(16);fs.writeFileSync(d+'/veri/ayar.json',JSON.stringify({tuz,ozet:c.pbkdf2Sync('ofis1234',Buffer.from(tuz,'hex'),200000,32,'sha256').toString('hex')}));
  const p=spawn('python3',['sunucu.py','--kapi',String(port)],{cwd:d});let log='';p.stdout.on('data',x=>log+=x);p.stderr.on('data',x=>log+=x);
  await new Promise(r=>setTimeout(r,900));return {d,p,url:'http://localhost:'+port,log:()=>log};};
-exports.tarayici=()=>chromium.launch();
+exports.tarayici=()=>chromium.launch({env:{...process.env,LC_ALL:'C.UTF-8'}});
 exports.ilk=async(b,s)=>{const x=await b.newContext();const p=await x.newPage();await p.goto(s.url);await p.fill('[name=sifre]','ofis1234');await p.click('button');
  await p.fill('#suAd','Yön Etici');await p.fill('#suPw','yonetici1');await p.fill('#suPw2','yonetici1');await Promise.all([p.waitForNavigation(),p.click('[data-act=setup]')]);await p.waitForSelector('.top');return p;};
 exports.ekle=(p,L)=>p.evaluate(async L=>{for(const [id,ad,rol,cos] of L)DB.kullanicilar.push({id,ad,unvan:'',rol,sirketler:cos,hepsi:true,yonetici:false});save();await WRITING;},L);

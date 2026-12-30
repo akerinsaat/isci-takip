@@ -96,6 +96,7 @@ function pwChange(){
 /* pencere içinde basılıp dışarıda bırakılan fare (metin seçerken) pencereyi kapatmaz */
 let BASILAN=null;
 document.addEventListener("mousedown",e=>{BASILAN=e.target;});
+document.addEventListener("change",e=>{if(e.target.matches("[data-klsec]")&&e.target.files.length)klasorDosyalari(e.target.files);});
 document.addEventListener("click",e=>{
   /* açık menüleri dışarı tıklayınca kapat */
   if(UI.menu&&!e.target.closest(".menu")&&!e.target.closest("[data-act=menu]")){UI.menu=null;render();}
@@ -148,6 +149,9 @@ document.addEventListener("click",e=>{
     case "qfac":UI.qfAcik=!(UI.qfAcik||UI.qf&&(UI.qf.ad||UI.qf.st));if(!UI.qfAcik)UI.qf={st:"",ad:""};render();break;
     case "sacik":{UI.acik=UI.acik||{};UI.acik[el.dataset.id]=!UI.acik[el.dataset.id];render();break;}
     case "bsil":belgeKaldir(el.dataset.wid,el.dataset.b);break;
+    case "belgeac":if(WEB){e.preventDefault();belgeAc(el.dataset.co,el.dataset.kod);}break;
+    case "klsor":klasorSor();break;
+    case "klsec":klasorSec();break;
     case "doldur":{const w=DB.isciler.find(x=>x.id===el.dataset.wid);if(w)doldurIndir(w,el.dataset.kod);break;}
     case "wsort":{const k=el.dataset.s,o=UI.wsort||{k:"ad",d:1};UI.wsort={k,d:o.k===k?-o.d:1};render();break;}
     case "wsfclear":UI.wsf={};ROUTE.f="aktif";UI.wfAcik=false;render();break;

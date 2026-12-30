@@ -1609,7 +1609,7 @@ function evrakCard(w,p,s){
 }
 function belgeBag(w,s){                         /* boş ve doldurulmuş belge bağlantıları */
   if(!(s.kod&&DOCS[s.kod]))return "";
-  return `<a class="lnk" href="${docHref(w.sirket,s.kod)}" target="_blank" rel="noopener" title="${s.kod} ${DOCS[s.kod]}">Belge</a>${/^(A9|A10|D\d+)$/.test(s.kod)?"":`<button class="lnk" data-act="doldur" data-wid="${w.id}" data-kod="${s.kod}" title="İşçinin bilgileriyle doldurulmuş belge">Doldurulmuş</button>`}`;
+  return `<a class="lnk" href="${docHref(w.sirket,s.kod)}" data-act="belgeac" data-co="${w.sirket}" data-kod="${s.kod}" target="_blank" rel="noopener" title="${s.kod} ${DOCS[s.kod]}">Belge</a>${/^(A9|A10|D\d+)$/.test(s.kod)?"":`<button class="lnk" data-act="doldur" data-wid="${w.id}" data-kod="${s.kod}" title="İşçinin bilgileriyle doldurulmuş belge">Doldurulmuş</button>`}`;
 }
 function yukluListe(w,s){
   const L=SERVER?belgeler(w,{adim:s.id}):[];
@@ -1654,7 +1654,7 @@ function tileDetail(w,p,s){
     <div class="s4-ust">${bitti?`<span class="${st==="done"?"ok":""}">${st==="done"?ic("check",15)+" Tamamlandı":"Bu işçi için gerekmedi"}</span>, ${gunAy(s.tarih)}${s.saat?" "+esc(s.saat):""}${s.kisi?`, ${esc(s.kisi)}`:""}`:"İşlem bu adım yapılmadan kapandı"}</div>
     ${s.not?`<p class="s4-not">${esc(s.not)}</p>`:""}
     ${yukluListe(w,s)}
-    <div class="s4-a">${s.kod&&DOCS[s.kod]?`<a class="btn" href="${docHref(w.sirket,s.kod)}" target="_blank" rel="noopener">Belge</a>`:""}${doldurBtn(w,s.kod)}${SERVER&&bitti?`<label class="btn">Dosya ekle<input type="file" class="hidden" accept="${BELGE_KABUL}" multiple data-upload data-wid="${w.id}" data-adim="${s.id}"></label>`:""}${s.kayit?`<button class="btn geri" data-act="undo" data-k="${k}">Geri al</button>`:""}</div>
+    <div class="s4-a">${s.kod&&DOCS[s.kod]?`<a class="btn" href="${docHref(w.sirket,s.kod)}" data-act="belgeac" data-co="${w.sirket}" data-kod="${s.kod}" target="_blank" rel="noopener">Belge</a>`:""}${doldurBtn(w,s.kod)}${SERVER&&bitti?`<label class="btn">Dosya ekle<input type="file" class="hidden" accept="${BELGE_KABUL}" multiple data-upload data-wid="${w.id}" data-adim="${s.id}"></label>`:""}${s.kayit?`<button class="btn geri" data-act="undo" data-k="${k}">Geri al</button>`:""}</div>
     ${ayrinti(w,p,s)}</div>`;
 }
 /* açık adım penceresi; İşlerim, Takvim ve işçi dosyasında aynıdır */
@@ -1840,7 +1840,7 @@ function viewDocs(){
   Object.keys(DOCS).forEach(k=>(byF[k[0]]=byF[k[0]]||[]).push(k));
   const ad={A:"Sözleşme",B:"İşe başlama ve İSG",C:"Kişisel veriler",D:"Şantiye",E:"Ayrılış",F:"İşyeri düzeni",G:"Yurt dışı"}, f=byF[UI.form1]?UI.form1:"A";
   return `<div class="sekmeli"><div class="tabs" role="tablist">${Object.keys(byF).map(k=>`<button role="tab" class="${k===f?"on":""}" aria-selected="${k===f}" data-act="fsek" data-f="${k}">${ad[k]}</button>`).join("")}</div>
-  <div class="klasor"><div class="docs">${byF[f].map(k=>`<a href="${docHref(co,k)}" target="_blank" rel="noopener"><span>${DOCS[k]}</span><i>${k}</i></a>`).join("")}</div></div></div>`;
+  <div class="klasor"><div class="docs">${byF[f].map(k=>`<a href="${docHref(co,k)}" data-act="belgeac" data-co="${co}" data-kod="${k}" target="_blank" rel="noopener"><span>${DOCS[k]}</span><i>${k}</i></a>`).join("")}</div></div></div>`;
 }
 
 /* ---------------- Kullanıcılar ---------------- */
@@ -1880,7 +1880,7 @@ function viewSettings(){
       ${Object.keys(TUTAR).map(k=>`<h3 class="tuth">${TUTAR[k].ad}, aylık</h3><table class="t tut"><tbody>${tutarlar(k).reverse().map(x=>`<tr><td>${tr(x.bas)} – ${tr(donemSonu(k,x.bas))}</td><td><b>${money(x.tutar)} TL</b></td><td class="sagd">${ad?`<button class="lnk mute" data-act="tutsil" data-t="${k}" data-b="${x.bas}">Kaldır</button>`:""}</td></tr>`).join("")||`<tr><td>Girilmedi</td></tr>`}</tbody></table>`).join("")}
       ${ad?`<div class="tutf"><label class="fld"><span>Tutar</span><select class="inp" id="tT">${Object.keys(TUTAR).map(k=>`<option value="${k}">${TUTAR[k].ad}</option>`).join("")}</select></label><label class="fld"><span>Geçerlilik başlangıcı</span><input class="inp" type="date" id="tB"></label><label class="fld"><span>TL</span><input class="inp" id="tM" inputmode="decimal"></label><button class="btn p" data-act="tutekle">Ekle</button></div><p class="err" id="tE"></p>`:""}`,uy.length)}
   ${ad&&en.kont?bol("engelli","Engelli işçi sayısı",`${en.var} / ${en.kont} kişi`,()=>`<p>${COMPANIES[curCo()].ad} için ${en.n} çalışana göre en az ${en.kont} engelli işçi çalıştırılması gerekir; kayıtlarda ${en.var} kişi var. Yükümlülük aynı ildeki işyerlerinin toplamına göre hesaplanır (İşK m.30).</p>`,en.eksik):""}
-  ${SERVER?"":bol("kls","Belge klasörü",esc(a.klasor),()=>`<label class="fld"><span>Formların bulunduğu klasör</span><input class="inp" id="sKls" value="${esc(a.klasor)}" ${ad?"":"disabled"}></label>${ad?`<button class="btn p" data-act="savesettings">Kaydet</button>`:""}`)}
+  ${SERVER?"":bol("kls","Belge klasörü",WEB?"Bilgisayarınızdan açılır":esc(a.klasor),()=>WEB?`<p>Sözleşmeler ve formlar internette tutulmaz, bilgisayarınızdaki “İşçi Belge Seti” klasöründen açılır.</p><button class="btn p" data-act="klsor">Klasörü seç</button>`:`<label class="fld"><span>Formların bulunduğu klasör</span><input class="inp" id="sKls" value="${esc(a.klasor)}" ${ad?"":"disabled"}></label>${ad?`<button class="btn p" data-act="savesettings">Kaydet</button>`:""}`)}
   ${bol("yer","Kayıtların yeri",SERVER?"Ofis sunucusu":SHARED.state==="ok"?"Ortak dosya":"Bu bilgisayar",()=>SERVER?`<p>Kayıtlar ofis sunucusunda tutulur. Son eşitleme ${SHARED.last}.</p>`
       :SHARED.state==="ok"?`<p>Kayıtlar ortak dosyada: <b>${esc(SHARED.name)}</b>. Son eşitleme ${SHARED.last}.</p><div class="btns"><button class="btn" data-act="sharedopen">Başka ortak dosya aç</button><button class="btn warn" data-act="golocal">Ortak dosyadan ayrıl</button></div>`
       :FS_OK?`<p>Birden çok kişi kullanacaksa kayıtları ortak klasördeki bir dosyada tutun.</p><div class="btns"><button class="btn p" data-act="sharedcreate">Ortak kayıt dosyası oluştur</button><button class="btn" data-act="sharedopen">Var olan ortak dosyayı aç</button></div>`
@@ -2406,7 +2406,7 @@ async function arsivIndir(w){
   }catch(e){toast("Sunucuya ulaşılamadı; arşiv indirilemedi.");}
 }
 
-/* ---------- Doldurulmuş belge (ofis sunucusunda) ---------- */
+/* ---------- Doldurulmuş belge (sunucuda; sunucu yoksa klasor.js) ---------- */
 function sayiYazi(n){
   n=Math.floor(Math.abs(Number(n)||0));if(!n)return "sıfır";
   const B=["","bir","iki","üç","dört","beş","altı","yedi","sekiz","dokuz"],O=["","on","yirmi","otuz","kırk","elli","altmış","yetmiş","seksen","doksan"],K=["","bin","milyon","milyar"];
@@ -2433,7 +2433,7 @@ function doldurAlanlari(w){
     ucret:u?money(u)+" TL":"",ucretyazi:tlYazi(u),ucretturu:u?(I.ucretTuru==="gunluk"?"günlük brüt":"aylık brüt"):""};
 }
 async function doldurIndir(w,kod){
-  if(!SERVER){toast("Doldurulmuş belge ofis sunucusunda çalışır: belge, sunucudaki şablonla ve işçinin bilgileriyle orada doldurulur. Bu kopyada (internet sitesi veya tek dosya) yapılamaz.");return;}
+  if(!SERVER){await klasordenDoldur(w,kod);return;}
   try{
     const r=await fetch(`api/doldur/${encodeURIComponent(w.id)}`,{method:"POST",credentials:"same-origin",headers:{"Content-Type":"application/json"},
       body:JSON.stringify({kod,kisi:fullName(w),alanlar:doldurAlanlari(w)})});
@@ -2444,6 +2444,91 @@ async function doldurIndir(w,kod){
 }
 function doldurBtn(w,kod,cls){return kod&&DOCS[kod]&&!/^(A9|A10|D\d+)$/.test(kod)
   ?`<button class="btn ${cls||""}" data-act="doldur" data-wid="${w.id}" data-kod="${kod}">${ic("doc",cls==="xl"?19:16)} Doldurulmuş indir</button>`:"";}
+
+/* ---------- Belgeler bilgisayardaki klasörden (internet sitesi ve tek dosya) ----------
+   Sitede sözleşme metni bulunmaz. Kişi "İşçi Belge Seti" klasörünü bir kez seçer; belge oradan
+   okunur, doldurma da tarayıcıda yapılır. Hiçbir dosya ağ üzerinden gönderilmez. */
+const WEB=!SERVER&&location.protocol!=="file:";
+const KL_FS=typeof window.showDirectoryPicker==="function";
+const nfc=s=>String(s).normalize("NFC");
+let KL={kok:null,dosyalar:null,bekleyen:null};   /* kok: seçilen klasör; dosyalar: klasör izni olmayan tarayıcıda yol→dosya */
+async function altOge(d,ad,tur){for await(const [n,h] of d.entries())if(h.kind===tur&&nfc(n)===nfc(ad))return h;return null;}
+async function setKoku(d){   /* setin kendisi, üst klasörü veya İşçi Takip Sunucu klasörü seçilebilir */
+  if(await altOge(d,"Şablonlar","directory")||await altOge(d,COMPANIES.aker.klasor,"directory"))return d;
+  const a=await altOge(d,"İşçi Belge Seti","directory");return a?setKoku(a):null;}
+function klasorSor(is){
+  KL.bekleyen=is||null;
+  modal("Belge klasörünü seçin",`<p style="margin:0 0 10px">Sözleşmeler ve formlar internette tutulmaz, bilgisayarınızdaki klasörden açılır.</p><p style="margin:0">Arşivinizdeki <b>İşçi Belge Seti</b> klasörünü bir kez seçin.${KL_FS?"":" Bu tarayıcı seçimi hatırlamaz; Chrome veya Edge’de bir kez seçmek yeter."}</p>`,
+    `<button class="btn" data-act="closemodal">Vazgeç</button>${KL_FS?`<button class="btn p" data-act="klsec">Klasörü seç</button>`:`<label class="btn p" tabindex="0">Klasörü seç<input type="file" class="hidden" webkitdirectory data-klsec></label>`}`);
+}
+async function klasorBitti(ok){
+  if(!ok){toast("Bu klasörde belgeler bulunamadı. “İşçi Belge Seti” klasörünü seçin.");return;}
+  const is=KL.bekleyen;KL.bekleyen=null;closeModal();render();if(is)await is();else toast("Belge klasörü seçildi.");
+}
+async function klasorSec(){
+  let d;try{d=await window.showDirectoryPicker({id:"belgeseti",mode:"read"});}
+  catch(e){if(e.name!=="AbortError")toast("Klasör açılamadı.");return;}
+  const k=await setKoku(d);if(k){KL.kok=k;try{await kvSet("belgeKlasoru",k);}catch(e){}}
+  await klasorBitti(!!k);
+}
+async function klasorDosyalari(fl){
+  const m=new Map();[...fl].forEach(f=>{const p=nfc(f.webkitRelativePath).split("/");
+    const i=p.lastIndexOf("İşçi Belge Seti");m.set(p.slice(i<0?1:i+1).join("/"),f);});
+  const ok=[...m.keys()].some(k=>/^(Şablonlar|Aker)\//.test(k));if(ok)KL.dosyalar=m;await klasorBitti(ok);
+}
+/* yol: ["Aker","A Sözleşme ve Görevlendirme"], bas: dosya adının başı ("Aker A2 "). Klasör seçilmemişse undefined, dosya yoksa null */
+async function belgeOku(yol,bas){
+  if(KL.dosyalar){const o=nfc(yol.join("/")+"/"+bas);for(const [k,f] of KL.dosyalar)if(k.startsWith(o)&&k.endsWith(".docx"))return f;return null;}
+  if(!KL.kok&&KL_FS)try{KL.kok=await kvGet("belgeKlasoru")||null;}catch(e){}
+  if(!KL.kok)return undefined;
+  if(await KL.kok.queryPermission({mode:"read"})!=="granted"&&await KL.kok.requestPermission({mode:"read"})!=="granted")return undefined;
+  let d=KL.kok;for(const a of yol){d=await altOge(d,a,"directory");if(!d)return null;}
+  for await(const [n,h] of d.entries())if(h.kind==="file"&&nfc(n).startsWith(nfc(bas))&&n.endsWith(".docx"))return h.getFile();
+  return null;
+}
+async function klasordenBelge(yol,kod,on,yap){
+  let f;try{f=await belgeOku(yol,`${on} ${kod} `);}
+  catch(e){KL.kok=null;f=undefined;}                 /* klasör taşınmış veya silinmiş */
+  if(f===undefined){klasorSor(()=>klasordenBelge(yol,kod,on,yap));return;}
+  if(!f){toast(`${kod} belgesi seçilen klasörde yok. Klasörü Ayarlar’dan değiştirebilirsiniz.`);return;}
+  try{await yap(f);}catch(e){toast("Belge okunamadı. Dosya iCloud’daysa önce bilgisayara inmesini bekleyin.");}
+}
+function belgeAc(co,kod){
+  const o=kod==="A9"||kod==="A10", k=o?"Ortak":COMPANIES[co].klasor;
+  return klasordenBelge(o?["Ortak"]:[k,FOLDERS[kod[0]]],kod,k,async f=>saveBlob(new Blob([await f.arrayBuffer()],{type:DOCX}),nfc(f.name)));
+}
+function klasordenDoldur(w,kod){
+  const k=COMPANIES[w.sirket].klasor;
+  return klasordenBelge(["Şablonlar",k],kod,k,async f=>saveBlob(new Blob([await docxDoldur(await f.arrayBuffer(),doldurAlanlari(w))],{type:DOCX}),temizAd(`${k} ${kod} ${DOCS[kod]} - ${fullName(w)}`)+".docx"));
+}
+/* Word dosyası bir ZIP'tir: yalnız word/*.xml açılıp {{alan|varsayılan}} işaretleri değiştirilir (sunucu.py doldur ile aynı kural) */
+const DOCX="application/vnd.openxmlformats-officedocument.wordprocessingml.document";
+const akis=async(b,T)=>new Uint8Array(await new Response(new Blob([b]).stream().pipeThrough(T)).arrayBuffer());
+function crc32(b){let c=~0;for(let i=0;i<b.length;i++){c^=b[i];for(let k=0;k<8;k++)c=c>>>1^(c&1?0xEDB88320:0);}return ~c>>>0;}
+async function docxDoldur(buf,alan){
+  const B=new Uint8Array(buf),V=new DataView(buf),td=new TextDecoder(),te=new TextEncoder();
+  let e=B.length-22;while(e>=0&&V.getUint32(e,true)!==0x06054b50)e--;if(e<0)throw new Error("zip");
+  const n=V.getUint16(e+10,true);let p=V.getUint32(e+16,true),yer=0;const out=[],dizin=[];
+  const kac=s=>s.replace(/&/g,"&amp;").replace(/</g,"&lt;").replace(/>/g,"&gt;");
+  for(let i=0;i<n;i++){
+    const nl=V.getUint16(p+28,true),xl=V.getUint16(p+30,true),cl=V.getUint16(p+32,true),cs=V.getUint32(p+20,true),yt=V.getUint16(p+10,true),lo=V.getUint32(p+42,true);
+    const ad=B.slice(p+46,p+46+nl),bas=lo+30+V.getUint16(lo+26,true)+V.getUint16(lo+28,true);
+    let veri=B.slice(bas,bas+cs),crc=V.getUint32(p+16,true),boy=V.getUint32(p+24,true),y=yt;
+    if(/^word\/.*\.xml$/.test(td.decode(ad))){
+      const x=td.decode(yt===8?await akis(veri,new DecompressionStream("deflate-raw")):veri);
+      const yeni=te.encode(x.replace(/\{\{([a-z]+)\|([^{}]*)\}\}/g,(m,a,v)=>{const d=String(alan[a]==null?"":alan[a]).trim().split(/\s+/).join(" ").slice(0,300);return d?kac(d):v;}));
+      crc=crc32(yeni);boy=yeni.length;y=8;veri=await akis(yeni,new CompressionStream("deflate-raw"));
+    }
+    const h=(imza,on)=>{const b=new Uint8Array(on+nl),d=new DataView(b.buffer),k=on===46?2:0;d.setUint32(0,imza,true);if(k)d.setUint16(4,20,true);
+      d.setUint16(4+k,20,true);d.setUint16(6+k,0x800,true);d.setUint16(8+k,y,true);d.setUint32(10+k,V.getUint32(p+12,true),true);
+      d.setUint32(14+k,crc,true);d.setUint32(18+k,veri.length,true);d.setUint32(22+k,boy,true);d.setUint16(26+k,nl,true);if(k)d.setUint32(42,yer,true);b.set(ad,on);return b;};
+    dizin.push(h(0x02014b50,46));const l=h(0x04034b50,30);out.push(l,veri);yer+=l.length+veri.length;
+    p+=46+nl+xl+cl;
+  }
+  const son=new Uint8Array(22),d=new DataView(son.buffer);d.setUint32(0,0x06054b50,true);d.setUint16(8,n,true);d.setUint16(10,n,true);
+  d.setUint32(12,dizin.reduce((t,x)=>t+x.length,0),true);d.setUint32(16,yer,true);
+  return new Uint8Array(await new Blob([...out,...dizin,son]).arrayBuffer());
+}
 
 /* ======================================================================
    OLAYLAR
@@ -2543,6 +2628,7 @@ function pwChange(){
 /* pencere içinde basılıp dışarıda bırakılan fare (metin seçerken) pencereyi kapatmaz */
 let BASILAN=null;
 document.addEventListener("mousedown",e=>{BASILAN=e.target;});
+document.addEventListener("change",e=>{if(e.target.matches("[data-klsec]")&&e.target.files.length)klasorDosyalari(e.target.files);});
 document.addEventListener("click",e=>{
   /* açık menüleri dışarı tıklayınca kapat */
   if(UI.menu&&!e.target.closest(".menu")&&!e.target.closest("[data-act=menu]")){UI.menu=null;render();}
@@ -2595,6 +2681,9 @@ document.addEventListener("click",e=>{
     case "qfac":UI.qfAcik=!(UI.qfAcik||UI.qf&&(UI.qf.ad||UI.qf.st));if(!UI.qfAcik)UI.qf={st:"",ad:""};render();break;
     case "sacik":{UI.acik=UI.acik||{};UI.acik[el.dataset.id]=!UI.acik[el.dataset.id];render();break;}
     case "bsil":belgeKaldir(el.dataset.wid,el.dataset.b);break;
+    case "belgeac":if(WEB){e.preventDefault();belgeAc(el.dataset.co,el.dataset.kod);}break;
+    case "klsor":klasorSor();break;
+    case "klsec":klasorSec();break;
     case "doldur":{const w=DB.isciler.find(x=>x.id===el.dataset.wid);if(w)doldurIndir(w,el.dataset.kod);break;}
     case "wsort":{const k=el.dataset.s,o=UI.wsort||{k:"ad",d:1};UI.wsort={k,d:o.k===k?-o.d:1};render();break;}
     case "wsfclear":UI.wsf={};ROUTE.f="aktif";UI.wfAcik=false;render();break;

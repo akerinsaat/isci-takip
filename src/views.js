@@ -193,7 +193,7 @@ function evrakCard(w,p,s){
 }
 function belgeBag(w,s){                         /* boş ve doldurulmuş belge bağlantıları */
   if(!(s.kod&&DOCS[s.kod]))return "";
-  return `<a class="lnk" href="${docHref(w.sirket,s.kod)}" target="_blank" rel="noopener" title="${s.kod} ${DOCS[s.kod]}">Belge</a>${/^(A9|A10|D\d+)$/.test(s.kod)?"":`<button class="lnk" data-act="doldur" data-wid="${w.id}" data-kod="${s.kod}" title="İşçinin bilgileriyle doldurulmuş belge">Doldurulmuş</button>`}`;
+  return `<a class="lnk" href="${docHref(w.sirket,s.kod)}" data-act="belgeac" data-co="${w.sirket}" data-kod="${s.kod}" target="_blank" rel="noopener" title="${s.kod} ${DOCS[s.kod]}">Belge</a>${/^(A9|A10|D\d+)$/.test(s.kod)?"":`<button class="lnk" data-act="doldur" data-wid="${w.id}" data-kod="${s.kod}" title="İşçinin bilgileriyle doldurulmuş belge">Doldurulmuş</button>`}`;
 }
 function yukluListe(w,s){
   const L=SERVER?belgeler(w,{adim:s.id}):[];
@@ -238,7 +238,7 @@ function tileDetail(w,p,s){
     <div class="s4-ust">${bitti?`<span class="${st==="done"?"ok":""}">${st==="done"?ic("check",15)+" Tamamlandı":"Bu işçi için gerekmedi"}</span>, ${gunAy(s.tarih)}${s.saat?" "+esc(s.saat):""}${s.kisi?`, ${esc(s.kisi)}`:""}`:"İşlem bu adım yapılmadan kapandı"}</div>
     ${s.not?`<p class="s4-not">${esc(s.not)}</p>`:""}
     ${yukluListe(w,s)}
-    <div class="s4-a">${s.kod&&DOCS[s.kod]?`<a class="btn" href="${docHref(w.sirket,s.kod)}" target="_blank" rel="noopener">Belge</a>`:""}${doldurBtn(w,s.kod)}${SERVER&&bitti?`<label class="btn">Dosya ekle<input type="file" class="hidden" accept="${BELGE_KABUL}" multiple data-upload data-wid="${w.id}" data-adim="${s.id}"></label>`:""}${s.kayit?`<button class="btn geri" data-act="undo" data-k="${k}">Geri al</button>`:""}</div>
+    <div class="s4-a">${s.kod&&DOCS[s.kod]?`<a class="btn" href="${docHref(w.sirket,s.kod)}" data-act="belgeac" data-co="${w.sirket}" data-kod="${s.kod}" target="_blank" rel="noopener">Belge</a>`:""}${doldurBtn(w,s.kod)}${SERVER&&bitti?`<label class="btn">Dosya ekle<input type="file" class="hidden" accept="${BELGE_KABUL}" multiple data-upload data-wid="${w.id}" data-adim="${s.id}"></label>`:""}${s.kayit?`<button class="btn geri" data-act="undo" data-k="${k}">Geri al</button>`:""}</div>
     ${ayrinti(w,p,s)}</div>`;
 }
 /* açık adım penceresi; İşlerim, Takvim ve işçi dosyasında aynıdır */
@@ -424,7 +424,7 @@ function viewDocs(){
   Object.keys(DOCS).forEach(k=>(byF[k[0]]=byF[k[0]]||[]).push(k));
   const ad={A:"Sözleşme",B:"İşe başlama ve İSG",C:"Kişisel veriler",D:"Şantiye",E:"Ayrılış",F:"İşyeri düzeni",G:"Yurt dışı"}, f=byF[UI.form1]?UI.form1:"A";
   return `<div class="sekmeli"><div class="tabs" role="tablist">${Object.keys(byF).map(k=>`<button role="tab" class="${k===f?"on":""}" aria-selected="${k===f}" data-act="fsek" data-f="${k}">${ad[k]}</button>`).join("")}</div>
-  <div class="klasor"><div class="docs">${byF[f].map(k=>`<a href="${docHref(co,k)}" target="_blank" rel="noopener"><span>${DOCS[k]}</span><i>${k}</i></a>`).join("")}</div></div></div>`;
+  <div class="klasor"><div class="docs">${byF[f].map(k=>`<a href="${docHref(co,k)}" data-act="belgeac" data-co="${co}" data-kod="${k}" target="_blank" rel="noopener"><span>${DOCS[k]}</span><i>${k}</i></a>`).join("")}</div></div></div>`;
 }
 
 /* ---------------- Kullanıcılar ---------------- */
@@ -464,7 +464,7 @@ function viewSettings(){
       ${Object.keys(TUTAR).map(k=>`<h3 class="tuth">${TUTAR[k].ad}, aylık</h3><table class="t tut"><tbody>${tutarlar(k).reverse().map(x=>`<tr><td>${tr(x.bas)} – ${tr(donemSonu(k,x.bas))}</td><td><b>${money(x.tutar)} TL</b></td><td class="sagd">${ad?`<button class="lnk mute" data-act="tutsil" data-t="${k}" data-b="${x.bas}">Kaldır</button>`:""}</td></tr>`).join("")||`<tr><td>Girilmedi</td></tr>`}</tbody></table>`).join("")}
       ${ad?`<div class="tutf"><label class="fld"><span>Tutar</span><select class="inp" id="tT">${Object.keys(TUTAR).map(k=>`<option value="${k}">${TUTAR[k].ad}</option>`).join("")}</select></label><label class="fld"><span>Geçerlilik başlangıcı</span><input class="inp" type="date" id="tB"></label><label class="fld"><span>TL</span><input class="inp" id="tM" inputmode="decimal"></label><button class="btn p" data-act="tutekle">Ekle</button></div><p class="err" id="tE"></p>`:""}`,uy.length)}
   ${ad&&en.kont?bol("engelli","Engelli işçi sayısı",`${en.var} / ${en.kont} kişi`,()=>`<p>${COMPANIES[curCo()].ad} için ${en.n} çalışana göre en az ${en.kont} engelli işçi çalıştırılması gerekir; kayıtlarda ${en.var} kişi var. Yükümlülük aynı ildeki işyerlerinin toplamına göre hesaplanır (İşK m.30).</p>`,en.eksik):""}
-  ${SERVER?"":bol("kls","Belge klasörü",esc(a.klasor),()=>`<label class="fld"><span>Formların bulunduğu klasör</span><input class="inp" id="sKls" value="${esc(a.klasor)}" ${ad?"":"disabled"}></label>${ad?`<button class="btn p" data-act="savesettings">Kaydet</button>`:""}`)}
+  ${SERVER?"":bol("kls","Belge klasörü",WEB?"Bilgisayarınızdan açılır":esc(a.klasor),()=>WEB?`<p>Sözleşmeler ve formlar internette tutulmaz, bilgisayarınızdaki “İşçi Belge Seti” klasöründen açılır.</p><button class="btn p" data-act="klsor">Klasörü seç</button>`:`<label class="fld"><span>Formların bulunduğu klasör</span><input class="inp" id="sKls" value="${esc(a.klasor)}" ${ad?"":"disabled"}></label>${ad?`<button class="btn p" data-act="savesettings">Kaydet</button>`:""}`)}
   ${bol("yer","Kayıtların yeri",SERVER?"Ofis sunucusu":SHARED.state==="ok"?"Ortak dosya":"Bu bilgisayar",()=>SERVER?`<p>Kayıtlar ofis sunucusunda tutulur. Son eşitleme ${SHARED.last}.</p>`
       :SHARED.state==="ok"?`<p>Kayıtlar ortak dosyada: <b>${esc(SHARED.name)}</b>. Son eşitleme ${SHARED.last}.</p><div class="btns"><button class="btn" data-act="sharedopen">Başka ortak dosya aç</button><button class="btn warn" data-act="golocal">Ortak dosyadan ayrıl</button></div>`
       :FS_OK?`<p>Birden çok kişi kullanacaksa kayıtları ortak klasördeki bir dosyada tutun.</p><div class="btns"><button class="btn p" data-act="sharedcreate">Ortak kayıt dosyası oluştur</button><button class="btn" data-act="sharedopen">Var olan ortak dosyayı aç</button></div>`

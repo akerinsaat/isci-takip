@@ -24,6 +24,8 @@ Word belgelerinin açılması için HTML dosyası, "İşçi Belge Seti" klasör�
 
 ## Geliştirme
 
+İnternet sitesinde sözleşme metni bulunmaz. Kişi bilgisayarındaki `İşçi Belge Seti` klasörünü bir kez seçer; belgeler oradan açılır ve işçinin bilgileriyle tarayıcıda doldurulur (`src/klasor.js`). Dosyalar ağ üzerinden gönderilmez. Sınama: `node test/site-testi.js`.
+
 Kaynak `src/` klasöründedir:
 
 | Dosya | İçerik |
@@ -31,6 +33,7 @@ Kaynak `src/` klasöründedir:
 | `core.js` | Şirketler, belge listesi, roller, kullanıcı ve oturum, süreç şablonları, durum hesapları |
 | `sync.js` | Sunucu ve ortak dosya eşitlemesi, birleştirme, bekleyen kayıtlar |
 | `export.js` | Excel (.xlsx) ve PDF çıktıları |
+| `belge.js`, `klasor.js` | İşçi arşivi, doldurulmuş belge, belgelerin bilgisayardaki klasörden açılması |
 | `demo.js` | Örnek veriler |
 | `views.js` | Ekranlar |
 | `events.js` | Tıklama ve klavye olayları |
