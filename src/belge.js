@@ -116,7 +116,9 @@ function doldurAlanlari(w){
   const tc=K.tc?"T.C. "+K.tc:"";
   const j=(...a)=>a.filter(Boolean).join(", ");
   const u=Number(parseTL(I.ucret))||0;
-  return {adsoyad:ad,tc:K.tc||"",dogum:j(K.dogumYeri,K.dogumTarihi?tr(K.dogumTarihi):""),adres:K.adres||"",tebligat:K.tebligat||"",
+  const kalem=(I.isKalemi||"").trim(), sinir=(I.isSiniri||"").trim();
+  return {projeadres:so.adres||"",asilisveren:so.asil||"",ustlenilen:so.ustIs||"",iskalemi:kalem,issiniri:sinir,kalemsinir:j(kalem,sinir),santiyekalem:j(sant,kalem),bitis:I.ongBitis?tr(I.ongBitis):"",
+    adsoyad:ad,tc:K.tc||"",dogum:j(K.dogumYeri,K.dogumTarihi?tr(K.dogumTarihi):""),adres:K.adres||"",tebligat:K.tebligat||"",
     telefon:K.telefon||"",acil:K.acil||"",iban:fmtIban(K.iban),gorev,gorevk:gorev?gorev.charAt(0).toLocaleLowerCase("tr")+gorev.slice(1):"",santiye:sant,sgk:so.sgk||"",gorevsantiye:j(gorev,sant),
     adtc:j(ad,tc),adtcgorev:j(ad,tc,gorev),adgorev:j(ad,gorev),baslama:I.baslama?tr(I.baslama):"",
     ucret:u?money(u)+" TL":"",ucretyazi:tlYazi(u),ucretturu:u?(I.ucretTuru==="gunluk"?"günlük brüt":"aylık brüt"):""};

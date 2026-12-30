@@ -263,10 +263,10 @@ function iseGirisSureci(w){
   st.push(S({g:2,stage:1,kod:sz,baslik:DOCS[sz],kim:"ozluk",
     ne:(sz==="A1"
       ?"Sürekli kadro sözleşmesi. Türkiye içindeki bütün şantiyelere görevlendirme bu sözleşmeyle önceden kabul edilmiş olur; ayrıca onay alınmaz."
-      :`Proje iş sözleşmesi. İşin adı ve projenin bitişi açıkça yazılır. ${/^[12]$/.test(k.projeSirasi)?`Bu işçiyle ${k.projeSirasi}. proje; z`:"Z"}incirleme proje sözleşmesi kurulmaz, üçüncü projede A1’e geçilir.`)
+      :`Proje iş sözleşmesi (25 madde ve ekleri). Sözleşme yalnız 3. maddede yazılı iş kalemi için kurulur; proje tablosu imzadan önce eksiksiz doldurulur. “Şantiyedeki işler” gibi genel bir tanım yazılmaz, somut iş kalemi yazılır (ör. “B blok betonarme kalıp işi”). Metin imzadan önce işçiye verilir, önemli hükümler Ek-7 tutanağıyla açıklanır, her sayfa paraflanır. ${/^[12]$/.test(k.projeSirasi)?`Bu işçiyle ${k.projeSirasi}. proje; z`:"Z"}incirleme proje sözleşmesi kurulmaz, üçüncü projede A1’e geçilir.`)
       +(w.is.ucretTuru==="aylik"&&fs!==null&&fs>0?` <br>Ücrete dâhil fazla çalışma kutusu “Uygulanır” işaretlenebilir; yazılacak en fazla süre <b>ayda ${String(fs).replace(".",",")} saat</b> (el kitabı bölüm 11).`:"")
       +(w.is.ucretTuru==="aylik"&&asg&&Number(w.is.ucret)<=asg?" <br>Ücret asgari ücreti aşmadığından ücrete dâhil fazla çalışma kaydı kullanılmaz; kutu “Uygulanmaz” işaretlenir.":""),
-    imza:"İşçi ve işveren; işçi el yazısıyla “Okudum, anladım, bir nüshasını aldım.” yazar. Bir nüsha işçiye verilir.",
+    imza:"İşçi ve işveren; işçi el yazısıyla “Okudum, anladım, bir nüshasını aldım.” yazar. Bir nüsha işçiye verilir."+(sz==="A2"?" Ek-7 tutanağı ayrıca imzalanır.":""),
     son:bas,sonNot:"işe başlamadan önce"}));
   if(k.yaziliBugun==="hayir"){
     st.push(S({g:2,stage:1,kod:"A8",baslik:DOCS.A8,kim:"ozluk",
@@ -444,7 +444,9 @@ const PROCS = {
     sorular:[{id:"tur",t:"Ayrılış yolu",tip:"secim",s:[["proje","Proje veya belirli süre bitti (E4)"],["istifa","İşçi istifa ediyor (E5)"],["ikale","Karşılıklı anlaşma, ikale (E6)"],["gecerli","İşveren bildirimli fesih, İşK 17–19 (E2)"],["hakli","İşveren haklı nedenle fesih, İşK 25/II (E2)"],["iscihakli","İşçi haklı nedenle feshediyor, İşK 24"],["emeklilik","Emeklilik, askerlik veya evlilik"],["olum","İşçinin ölümü"]]},{id:"tarih",t:"Son çalışma günü",tip:"date"}],
     kur(w,c){
       const st=[], son=c.tarih, tur=c.tur==="fesih"?"hakli":c.tur;
-      if(tur==="proje") st.push(S({g:1,stage:1,kod:"E4",baslik:DOCS.E4,kim:"sef",ne:"Projenin veya belirli sürenin bitişi işçiye mümkün olduğunca önceden yazılı bildirilir. Belirli süreli sözleşmenin süre bitimiyle sona ermesinde kıdem tazminatı yerleşik uygulamada ödenir (doğrulanmadı; avukat teyit eder); ihbar tazminatı ödenmez.",imza:"İşveren; işçi tebellüğ."}));
+      if(tur==="proje") st.push(S({g:1,stage:1,kod:"E4",baslik:DOCS.E4,kim:"sef",ne:"Projenin veya belirli sürenin bitişi işçiye mümkün olduğunca önceden yazılı bildirilir. Bu bildirim fesih bildirimi değildir. En az bir yıl çalışmış işçiye, sözleşmenin yenilenmemesi işverenden kaynaklanıyorsa kıdem tazminatı ödenir (Yargıtay 22. HD, E. 2015/8190, K. 2016/12828); ihbar tazminatı ödenmez.",imza:"İşveren; işçi tebellüğ."}));
+      if(tur==="proje"&&w.kararlar.sozlesme==="A2") st.push(S({g:2,stage:1,kod:"A2",baslik:"İş kaleminin tamamlanması tutanağı",kim:"sef",enGec:son,ne:"Proje iş sözleşmesinin sonundaki <b>Ek-8</b> tutanağı, iş kaleminin fiilen bittiği gün düzenlenir. Son imalatın kaydı (beton döküm, hakediş veya teslim tutanağı) eklenir. Aynı iş kaleminde işçinin görevine giren iş sürüyorsa tutanak düzenlenmez ve sözleşme sona ermez.",imza:"Şantiye şefi, formen ve işçi."}));
+      if(tur==="gecerli"&&w.kararlar.sozlesme==="A2") st.push(S({g:1,stage:1,kod:"",baslik:"Proje sözleşmesinde fesih kontrolü",kim:"avukat",ne:"Bu işçinin sözleşmesi belirli sürelidir ve bildirim süresi vererek fesih hakkı tanımaz (sözleşme m. 21.1). Haklı bir neden olmadan erken fesihte işçi, sözleşme süresine uyulsaydı kazanacağı ücreti isteyebilir (TBK m. 438). İş kaleminin bitmesi beklenir veya ikale (E6) değerlendirilir; avukat görüşü alınmadan fesih yapılmaz.",imza:""}));
       if(tur==="istifa") st.push(S({g:1,stage:1,kod:"E5",baslik:DOCS.E5,kim:"isci",ne:"İstifa işçinin kendi el yazısıyla ve imzasıyla alınır. İstifada kıdem tazminatı ödenmez; dilekçede haklı bir neden (ücret ödenmemesi, mobbing vb.) yazıyorsa bu bir haklı fesih iddiasıdır, adım avukata danışılmadan kapatılmaz.",imza:"İşçi."}));
       if(tur==="ikale") st.push(S({g:1,stage:1,kod:"E6",baslik:DOCS.E6,kim:"avukat",ne:"İşçiye kıdem ve ihbar tutarlarının ötesinde makul bir yarar sağlanır. Ödenecek kıdem, ihbar ve ek ödeme tutarları sözleşmede <b>ayrı ayrı ve açıkça</b> yazılır. Teklif işçiden geliyorsa işçinin el yazısıyla talebi sözleşmeye eklenir.",imza:"İşveren ve işçi."}));
       if(tur==="hakli"){
@@ -528,10 +530,14 @@ function checkWorker(K,I,C,co,selfId){
     else if(M&&I.ucretTuru!=="gunluk"&&u>M*30)E.ucret="Ücret olağandışı yüksek görünüyor; kontrol edin.";}
   if(C&&!C.sozlesme){if(!C.cekirdek)E.cekirdek="Sözleşme türü kararlaştırılmadı; adımlar geçici olarak A1’e göre kurulur.";
     else if(C.cekirdek==="hayir"&&!C.projeSirasi)E.projeSirasi="Kaçıncı proje olduğu seçilmedi; adımlar geçici olarak A1’e göre kurulur.";}
+  if(C&&(C.sozlesme==="A2"||(!C.sozlesme&&C.cekirdek==="hayir"&&/^[12]$/.test(C.projeSirasi)))){
+    if(!(I.isKalemi||"").trim())E.isKalemi="İş kalemi yazılmadı. Sözleşme bu iş bitince sona ereceği için somut yazılmalı.";
+    if(!I.ongBitis)E.ongBitis="Öngörülen bitiş tarihi girilmedi.";
+    else if(I.baslama&&I.ongBitis<I.baslama)E.ongBitis="Bitiş tarihi ilk çalışma gününden önce; kontrol edin.";}
   if(C&&C.kararYok)E.cekirdek="Sözleşme türü kararlaştırılmadı.";
   return E;
 }
-const FIELD_NAMES={ad:"Adı",soyad:"Soyadı",tc:"T.C. kimlik no",telefon:"Telefon",adres:"Adres",iban:"IBAN",gorev:"Görev",gorevDiger:"Görev adı",santiye:"Şantiye",baslama:"İlk çalışma günü",ucret:"Ücret",cekirdek:"Sözleşme türü",projeSirasi:"Sözleşme türü"};
+const FIELD_NAMES={ad:"Adı",soyad:"Soyadı",tc:"T.C. kimlik no",telefon:"Telefon",adres:"Adres",iban:"IBAN",gorev:"Görev",gorevDiger:"Görev adı",santiye:"Şantiye",baslama:"İlk çalışma günü",ucret:"Ücret",isKalemi:"İş kalemi",ongBitis:"Öngörülen bitiş",cekirdek:"Sözleşme türü",projeSirasi:"Sözleşme türü"};
 const KARAR="Sözleşme türü kararı";
 function missingInfo(w){
   const E=checkWorker(w.kimlik,w.is,w.kararlar,w.sirket,w.id);
