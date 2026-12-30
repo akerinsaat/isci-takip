@@ -97,7 +97,7 @@ async function arsivIndir(w){
   }catch(e){toast("Sunucuya ulaşılamadı; arşiv indirilemedi.");}
 }
 
-/* ---------- Doldurulmuş belge (ofis sunucusunda) ---------- */
+/* ---------- Doldurulmuş belge (sunucuda; sunucu yoksa klasor.js) ---------- */
 function sayiYazi(n){
   n=Math.floor(Math.abs(Number(n)||0));if(!n)return "sıfır";
   const B=["","bir","iki","üç","dört","beş","altı","yedi","sekiz","dokuz"],O=["","on","yirmi","otuz","kırk","elli","altmış","yetmiş","seksen","doksan"],K=["","bin","milyon","milyar"];
@@ -124,7 +124,7 @@ function doldurAlanlari(w){
     ucret:u?money(u)+" TL":"",ucretyazi:tlYazi(u),ucretturu:u?(I.ucretTuru==="gunluk"?"günlük brüt":"aylık brüt"):""};
 }
 async function doldurIndir(w,kod){
-  if(!SERVER){toast("Doldurulmuş belge ofis sunucusunda çalışır: belge, sunucudaki şablonla ve işçinin bilgileriyle orada doldurulur. Bu kopyada (internet sitesi veya tek dosya) yapılamaz.");return;}
+  if(!SERVER){await klasordenDoldur(w,kod);return;}
   try{
     const r=await fetch(`api/doldur/${encodeURIComponent(w.id)}`,{method:"POST",credentials:"same-origin",headers:{"Content-Type":"application/json"},
       body:JSON.stringify({kod,kisi:fullName(w),alanlar:doldurAlanlari(w)})});
