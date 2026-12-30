@@ -356,7 +356,7 @@ function workerInfo(w){
   const so=santiyeObj(w.sirket,w.is.santiye), K=w.kimlik, I=w.is, yok='<span class="soon">girilmedi</span>';
   const R=(a,b,c="")=>`<dt>${a}</dt><dd class="${c}">${b||yok}</dd>`;
   return `<div class="info"><div><h2>Kimlik ve iletişim</h2><dl class="kv">${R("T.C. kimlik no",esc(K.tc))}${R("Doğum",[K.dogumYeri?esc(K.dogumYeri):"",K.dogumTarihi?tr(K.dogumTarihi):""].filter(Boolean).join(", ")||"—")}${R("Telefon",esc(K.telefon))}${R("Adres",esc(K.adres))}${K.tebligat?R("Tebligat adresi",esc(K.tebligat)):""}${R("Acil durumda",esc(K.acil)||"—")}${R("IBAN",esc(fmtIban(K.iban)))}</dl></div>
-    <div><h2>İş</h2><dl class="kv">${R("Görev",esc(I.gorev))}${R("Şantiye",I.santiye?esc(santiyeAdi(w.sirket,I.santiye)):"")}${R("Sözleşme",`${esc(adi({kod:w.kararlar.sozlesme,baslik:DOCS[w.kararlar.sozlesme]}))} (${esc(w.kararlar.sozlesme)})`)}${R("İlk çalışma günü",I.baslama?tr(I.baslama):"")}${R("Brüt ücret",Number(I.ucret)?`${money(I.ucret)} TL, ${I.ucretTuru==="aylik"?"aylık":"günlük"}`:"")}${so&&so.sgk?R("Şantiye SGK no",esc(so.sgk)):""}${R("Kaydı açan",`${esc(w.kaydeden||"—")}, ${tr(w.olusturma)}`)}</dl></div></div>
+    <div><h2>İş</h2><dl class="kv">${R("Görev",esc(I.gorev))}${R("Şantiye",I.santiye?esc(santiyeAdi(w.sirket,I.santiye)):"")}${R("Sözleşme",`${esc(adi({kod:w.kararlar.sozlesme,baslik:DOCS[w.kararlar.sozlesme]}))} (${esc(w.kararlar.sozlesme)})`)}${w.kararlar.sozlesme==="A2"?R("İş kalemi",esc([I.isKalemi,I.isSiniri].filter(Boolean).join(", ")))+R("Öngörülen bitiş",I.ongBitis?tr(I.ongBitis):""):""}${R("İlk çalışma günü",I.baslama?tr(I.baslama):"")}${R("Brüt ücret",Number(I.ucret)?`${money(I.ucret)} TL, ${I.ucretTuru==="aylik"?"aylık":"günlük"}`:"")}${so&&so.sgk?R("Şantiye SGK no",esc(so.sgk)):""}${R("Kaydı açan",`${esc(w.kaydeden||"—")}, ${tr(w.olusturma)}`)}</dl></div></div>
     ${w.durum==="aktif"?`<button class="btn" data-act="editw">${ic("edit",16)} Düzenle</button>`:""}`;
 }
 
@@ -479,7 +479,7 @@ let WZ=null;
 function newWizard(){
   UI.wteb=UI.wadim=false;
   WZ={adim:0,co:curCo(),k:{ad:"",soyad:"",tc:"",dogumYeri:"",dogumTarihi:"",uyruk:"tc",cinsiyet:"",adres:"",tebligat:"",telefon:"",acil:"",iban:""},
-      i:{gorev:"",gorevDiger:"",santiye:"",baslama:today(),ucretTuru:"aylik",ucret:"",gece:"hayir",engelli:"hayir"},
+      i:{gorev:"",gorevDiger:"",santiye:"",baslama:today(),ucretTuru:"aylik",ucret:"",gece:"hayir",engelli:"hayir",isKalemi:"",isSiniri:"",ongBitis:""},
       c:{cekirdek:"",projeSirasi:"",yaziliBugun:"evet",goruntu:"hayir"},err:{}};
 }
 function karar(){
@@ -535,7 +535,8 @@ function viewWizard(){
       <div class="choices">${opt("yaziliBugun","evet","Evet")}${opt("yaziliBugun","hayir","Hayır")}</div></div>
     <div class="q"><div class="qt">Fotoğrafı tanıtım veya sosyal medyada kullanılacak mı?</div>
       <div class="choices">${opt("goruntu","hayir","Hayır")}${opt("goruntu","evet","Evet")}</div></div>
-    ${kr?`<div class="decision"><b>${DOCS[kr.s]} yapılacak</b><p>${esc(kr.g)}</p></div>`:""}`;
+    ${kr?`<div class="decision"><b>${DOCS[kr.s]} yapılacak</b><p>${esc(kr.g)}</p></div>`:""}
+    ${kr&&kr.s==="A2"?`<div class="q"><div class="qt">Hangi iş için alınıyor?</div><div class="grid2">${f("i","isKalemi","İş kalemi",'placeholder="Ör. B blok betonarme kalıp işi"',"text","full")}${f("i","isSiniri","Blok, kat veya bölüm <em>(işin tamamı değilse)</em>")}${f("i","ongBitis","Öngörülen bitiş","","date")}</div></div>`:""}`;
   } else {
     const tmp=draftWorker(), proc=iseGirisSureci(tmp);
     body=`<h2>Kontrol ve kayıt</h2>
@@ -547,6 +548,7 @@ function viewWizard(){
       <dt>İlk çalışma günü</dt><dd>${tr(I.baslama)}</dd>
       <dt>Ücret</dt><dd>${parseTL(I.ucret)?`${money(parseTL(I.ucret))} TL brüt, `+(I.ucretTuru==="aylik"?"aylık":"günlük"):"—"}</dd>
       <dt>Sözleşme</dt><dd>${tmp.kararlar.sozlesme}, ${DOCS[tmp.kararlar.sozlesme]}</dd>
+      ${tmp.kararlar.sozlesme==="A2"?`<dt>İş kalemi</dt><dd>${esc(I.isKalemi)||"—"}${I.ongBitis?`, öngörülen bitiş ${tr(I.ongBitis)}`:""}</dd>`:""}
     </dl>
     ${(()=>{const m=missingInfo(tmp), bos=m.filter(x=>/ (girilmedi|seçilmedi|yazılmadı|kararlaştırılmadı)\b/.test(x.m)), hata=m.filter(x=>!bos.includes(x));
       return m.length?`<div class="missing">${bos.length?`<b>Girilmeyenler:</b> ${bos.map(x=>x.ad.replace(/^(?!T\.C|IBAN)./,c=>c.toLocaleLowerCase("tr"))).join(", ")}. Sonra da tamamlayabilirsiniz.`:""}${hata.length?`<ul>${hata.map(x=>`<li><span>${x.ad}</span>${esc(x.m)}</li>`).join("")}</ul>`:""}</div>`:"";})()}
@@ -567,7 +569,7 @@ function fsNoteHtml(){
 }
 function validateStep(){
   /* uyarılar yalnız gösterilir; hiçbiri ilerlemeyi engellemez */
-  const all=checkWorker(WZ.k,WZ.i,WZ.c,WZ.co,null), keys=[["ad","soyad","tc","telefon","adres","iban"],["gorev","gorevDiger","santiye","baslama","ucret"],["cekirdek","projeSirasi"]][WZ.adim]||[];
+  const all=checkWorker(WZ.k,WZ.i,WZ.c,WZ.co,null), keys=[["ad","soyad","tc","telefon","adres","iban"],["gorev","gorevDiger","santiye","baslama","ucret"],["cekirdek","projeSirasi","isKalemi","ongBitis"]][WZ.adim]||[];
   const E={};keys.forEach(k=>{if(all[k])E[k]=all[k];});
   WZ.err=E;WZ.seen=Object.assign(WZ.seen||{},E);return true;
 }
@@ -659,6 +661,7 @@ function openEdit(){
       <label class="fld"><span>Şantiye</span><select class="inp ${E.santiye?"warn":""}" data-ei="santiye"><option value="">Seçiniz</option>${sts.map(s=>`<option value="${s.id}" ${I.santiye===s.id?"selected":""}>${esc(s.ad)}</option>`).join("")}</select><div class="hintw">${E.santiye||""}</div></label>
       ${g("baslama","İlk çalışma günü","date")}
       <label class="fld"><span>Sözleşme türü ${sozDone?"<em>(sözleşme imzalandı, değiştirilemez)</em>":""}</span><select class="inp" data-ek="sozlesme" ${sozDone?"disabled":""}><option value="A1" ${C.sozlesme==="A1"?"selected":""}>Belirsiz süreli</option><option value="A2" ${C.sozlesme==="A2"?"selected":""}>Proje iş sözleşmesi</option></select></label>
+      <div class="full grid2${C.sozlesme==="A2"?"":" hidden"}" id="edProje"><div class="full">${g("isKalemi","İş kalemi")}</div>${g("isSiniri","Blok, kat veya bölüm")}${g("ongBitis","Öngörülen bitiş","date")}</div>
       <label class="fld"><span>Ücret türü</span><select class="inp" data-ei="ucretTuru"><option value="aylik" ${I.ucretTuru==="aylik"?"selected":""}>Aylık brüt</option><option value="gunluk" ${I.ucretTuru==="gunluk"?"selected":""}>Günlük brüt</option></select></label>
       ${g("ucret","Brüt ücret (TL)","text","mono")}
       <label class="fld"><span>Gece çalışması</span><select class="inp" data-ei="gece"><option value="hayir" ${I.gece==="hayir"?"selected":""}>Hayır</option><option value="evet" ${I.gece==="evet"?"selected":""}>Evet</option></select></label><label class="fld"><span>Engellilik</span><select class="inp" data-ei="engelli"><option value="hayir" ${I.engelli==="hayir"?"selected":""}>Hayır</option><option value="evet" ${I.engelli==="evet"?"selected":""}>Evet</option></select></label>
@@ -666,6 +669,7 @@ function openEdit(){
     `,
     `<button class="btn" data-act="closemodal">Vazgeç</button><button class="btn p" data-act="saveedit">Kaydet</button>`);
   ED={};document.querySelectorAll("[data-ed],[data-ei]").forEach(el=>ED[el.dataset.ed?"k."+el.dataset.ed:"i."+el.dataset.ei]=el.value);
+  $("[data-ek=sozlesme]").addEventListener("change",e=>$("#edProje").classList.toggle("hidden",e.target.value!=="A2"));
   $("[data-ei=gorev]").addEventListener("change",e=>{const d=$("#edDiger");d.classList.toggle("hidden",e.target.value!=="Diğer");if(e.target.value==="Diğer")d.focus();});
 }
 /* pencere açıldığındaki değerler: yalnız değiştirilen alan yazılır, o sırada başkasının düzelttiği alan ezilmez */
@@ -696,7 +700,7 @@ function printWorker(){
     <div class="p-unvan">${co.unvan}, VKN ${co.vkn||"—"}</div>
     <div class="p-kv">${kv("Adı soyadı",fullName(w))}${kv("T.C. kimlik no",w.kimlik.tc,1)}${kv("Doğum yeri ve tarihi",(w.kimlik.dogumYeri||"")+(w.kimlik.dogumTarihi?", "+tr(w.kimlik.dogumTarihi):""))}${kv("Telefon",w.kimlik.telefon,1)}
     ${kv("Yerleşim yeri",w.kimlik.adres)}${kv("Acil durumda",w.kimlik.acil)}${kv("Görev",w.is.gorev)}${kv("Şantiye",santiyeAdi(w.sirket,w.is.santiye)+(s&&s.sgk?", SGK "+s.sgk:""))}
-    ${kv("Sözleşme",w.kararlar.sozlesme+" "+DOCS[w.kararlar.sozlesme])}${kv("İlk çalışma günü",tr(w.is.baslama),1)}${kv("Brüt ücret",Number(w.is.ucret)?money(w.is.ucret)+" TL, "+(w.is.ucretTuru==="aylik"?"aylık":"günlük"):"")}${kv("IBAN",fmtIban(w.kimlik.iban),1)}</div>
+    ${kv("Sözleşme",w.kararlar.sozlesme+" "+DOCS[w.kararlar.sozlesme])}${w.kararlar.sozlesme==="A2"?kv("İş kalemi, öngörülen bitiş",[w.is.isKalemi,w.is.ongBitis?tr(w.is.ongBitis):""].filter(Boolean).join(", ")):""}${kv("İlk çalışma günü",tr(w.is.baslama),1)}${kv("Brüt ücret",Number(w.is.ucret)?money(w.is.ucret)+" TL, "+(w.is.ucretTuru==="aylik"?"aylık":"günlük"):"")}${kv("IBAN",fmtIban(w.kimlik.iban),1)}</div>
     <div class="p-sec">Belge ve işlem kaydı</div>
     <table class="p"><thead><tr><th>Belge</th><th>Adım</th><th>Sorumlu</th><th>Tarih</th><th>İşleyen</th></tr></thead><tbody>${rows}</tbody></table>
     <div class="p-imza"><div>Özlük sorumlusu, ad soyad, imza</div><div>Şantiye şefi, ad soyad, imza</div></div>

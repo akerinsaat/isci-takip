@@ -18,7 +18,8 @@ const KISA_AD={"İşe giriş sağlık muayenesi":"Sağlık muayenesi","SGK işe 
   "SGK çıkış ve girişi aynı gün":"SGK çıkış ve giriş","İlk yardım ve olay yerinin korunması":"İlk yardım","Kolluğa, müdüre ve avukata haber":"Haber verme",
   "Risk değerlendirmesinin gözden geçirilmesi":"Risk değerlendirmesi","Avukatın olay yerine çağrılması":"Avukatı çağırma","Kesintinin bakanlık hesabına yatırılması":"Kesintiyi yatırma",
   "Risk değerlendirmesi ve bilgilendirme":"Risk değerlendirmesi","Gece çalışmasından çıkarılması":"Geceden çıkarma","Kıdem, ihbar ve izin hesabı":"Tazminat hesabı",
-  "Alacakların bankadan ödenmesi":"Alacak ödemesi","SGK işten ayrılış bildirgesi":"SGK çıkış bildirgesi","Özlük dosyasının kapanması":"Dosyayı kapatma"};
+  "Alacakların bankadan ödenmesi":"Alacak ödemesi","SGK işten ayrılış bildirgesi":"SGK çıkış bildirgesi","Özlük dosyasının kapanması":"Dosyayı kapatma",
+  "İş kaleminin tamamlanması tutanağı":"İş bitim tutanağı","Proje sözleşmesinde fesih kontrolü":"Fesih kontrolü"};
 /* adımın kısa adı */
 function adi(s){return s.kod&&s.baslik===DOCS[s.kod]?(KISA_KOD[s.kod]||s.baslik):(KISA_AD[s.baslik]||s.baslik);}
 /* takvimdeki dar kutular için tek sözcük */
@@ -36,7 +37,11 @@ const YAP={
   "Engelli işçi kaydı":()=>[["Sağlık kurulu raporunu dosyaya koyun","d"],["Muhasebeye ve İSG birimine haber verin"]],
   "Sözleşme türü kararı":w=>[["Sözleşme türünü kontrol edin","",esc(DOCS[w.kararlar.sozlesme]||"")],["Yanlışsa personel bilgilerinden değiştirin"]],
   A1:(w,s)=>[["İşçi ve işveren imzalasın","b"],["İşçi el yazısıyla “Okudum, anladım, bir nüshasını aldım.” yazsın"],...fazlaKutu(s),["Bir nüshasını işçiye verin, diğerini dosyaya koyun","d"]],
-  A2:(w,s)=>[["Projenin adını ve bitişini yazın"],["İşçi ve işveren imzalasın","b"],["İşçi el yazısıyla “Okudum, anladım, bir nüshasını aldım.” yazsın"],...fazlaKutu(s),["Bir nüshasını işçiye verin, diğerini dosyaya koyun","d"]],
+  A2:(w,s)=>{const so=santiyeObj(w.sirket,w.is.santiye)||{},ek=[["adres","adres"],["asil","asıl işveren"],["ustIs","üstlenilen iş"]].filter(([k])=>!so[k]).map(x=>x[1]);
+    return [["İş kalemini ve bitiş tarihini kontrol edin","",`${esc(w.is.isKalemi||"İş kalemi yazılmamış")}${w.is.ongBitis?", "+tr(w.is.ongBitis):"<br>Öngörülen bitiş girilmemiş"}${ek.length?`<br>Şantiye bilgisinde eksik: ${ek.join(", ")}`:""}`],
+    ["Kutuları işaretleyin, boş alanları doldurun veya çizin"],...fazlaKutu(s),["Metni imzadan önce işçiye verin, Ek-7’yi açıklayıp paraflatın"],["Her sayfa paraflansın, işçi ve işveren imzalasın","b"],["İşçi el yazısıyla “Okudum, anladım, bir nüshasını aldım.” yazsın"],["Bir nüshasını işçiye verin, diğerini dosyaya koyun","d"]];},
+  "İş kaleminin tamamlanması tutanağı":()=>[["İş kaleminin fiilen bittiğini yerinde kontrol edin"],["Sözleşmenin sonundaki Ek-8 tutanağını doldurun","b"],["Döküm, hakediş veya teslim kaydını ekleyin","d"],["Şantiye şefi, formen ve işçi imzalasın"]],
+  "Proje sözleşmesinde fesih kontrolü":()=>[["Avukata danışın"],["Görüş gelmeden fesih bildirimi vermeyin"]],
   A8:()=>[["İşveren imzalasın","b"],["İşçiye tebliğ edin"],["Asıl sözleşmeyi ilk fırsatta imzalatın"]],
   A3:(w,s)=>/hazır tanım yoktur/.test(s.ne)?[["Bu görev için tanım yazın"],["İşçi ve işveren imzalasın","b"]]:[["Görevine ait tanımı kullanın","",esc(w.is.gorev)],["Amirini ve mesleki belge numarasını yazın"],["İşçi ve işveren imzalasın","b"]],
   A5:()=>[["İşçiye imzalatın","b"],["İmzalı belgeyi dosyaya koyun","d"]],
